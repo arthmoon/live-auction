@@ -16,10 +16,11 @@
         "doctrine/doctrine-migrations-bundle": "^3.4",
         "doctrine/orm": "^3.3",
         "nyholm/psr7": "^1.8",
+        "predis/predis": "^2.3",
         "psr/clock": "^1.0",
-        "symfony/amqp-messenger": "7.4.*",
         "symfony/clock": "7.4.*",
         "symfony/console": "7.4.*",
+        "symfony/doctrine-messenger": "7.4.*",
         "symfony/dotenv": "7.4.*",
         "symfony/flex": "^2",
         "symfony/framework-bundle": "7.4.*",
@@ -29,7 +30,6 @@
         "symfony/messenger": "7.4.*",
         "symfony/monolog-bundle": "^3.10",
         "symfony/rate-limiter": "7.4.*",
-        "symfony/redis-messenger": "7.4.*",
         "symfony/runtime": "7.4.*",
         "symfony/serializer": "7.4.*",
         "symfony/uid": "7.4.*",
@@ -94,5 +94,11 @@
             "allow-contrib": true,
             "require": "7.4.*"
         }
+    },
+    "suggest": {
+        "ext-redis": "Native Redis client. Faster than predis for cache and locks; predis is used automatically when it is missing.",
+        "ext-amqp": "Required by symfony/amqp-messenger. Needed only when switching the async transport from Doctrine to RabbitMQ (week 8).",
+        "ext-pdo_pgsql": "PostgreSQL driver.",
+        "ext-opcache": "Strongly recommended under RoadRunner."
     }
 }

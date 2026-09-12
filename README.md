@@ -9,9 +9,27 @@ transactional outbox, RoadRunner, Centrifugo, LiveKit.
 > **Статус: неделя 1 из 16.** Скелет, окружение, тулинг и Shared kernel.
 > Домен появляется с недели 3. План — `docs/` и проект `live_auction`.
 
+## Требования
+
+PHP **8.4+**, Composer, Docker. На macOS:
+
+```bash
+brew install php@8.4 && brew link --overwrite --force php@8.4
+php -v    # должно быть 8.4 или новее
+```
+
+Расширения: обязателен `pdo_pgsql`. `redis` и `amqp` — опциональны: без
+`ext-redis` кэш и блокировки работают через predis, а `ext-amqp` понадобится
+только на неделе 8, когда асинхронный транспорт переедет с Doctrine на RabbitMQ.
+
+Не хочется ставить PHP на хост — есть `make up-app`: приложение поднимается в
+контейнере со всеми расширениями. Хостовой путь остаётся основным: на macOS он
+заметно быстрее, и наблюдать за воркером RoadRunner проще, когда процесс свой.
+
 ## Быстрый старт
 
 ```bash
+make check-env # проверить, что хост готов (запускается сам внутри make init)
 make init      # composer install, бинарь RoadRunner, инфраструктура, миграции
 make serve     # приложение под RoadRunner в dev-режиме → http://127.0.0.1:8080
 make qa        # всё, что гоняет CI: стиль, PHPStan, deptrac, тесты
@@ -32,7 +50,7 @@ curl http://127.0.0.1:8080/_health/worker
 |---|---|---|
 | PostgreSQL 17 | 5432 | Источник истины. Advisory locks, JSONB, партиционирование |
 | Redis | 6379 | Кэш, блокировки, rate limiting |
-| RabbitMQ | 5672 / 15672 | Messenger: отложенные сообщения, retry, DLQ |
+| RabbitMQ | 5672 / 15672 | Ждёт неделю 8. До тех пор async-транспорт — Doctrine |
 | Centrifugo | 8000 | WebSocket: ставки, чат, presence |
 | Mailpit | 1025 / 8025 | Почта в разработке |
 | RoadRunner | 8080 / 2112 / 2114 | Приложение, Prometheus, health |

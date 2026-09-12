@@ -7,8 +7,16 @@ RR       := ./bin/rr
 
 ## —— Setup ——————————————————————————————————————————————————————————
 
+.PHONY: check-env
+check-env: ## Verify the host toolchain before anything else fails confusingly
+	@$(PHP) -r 'if (PHP_VERSION_ID < 80400) { fwrite(STDERR, sprintf("PHP %s found, 8.4+ required.\n  brew install php@8.4 && brew link --overwrite --force php@8.4\n  (or run the app in Docker: make up-app)\n", PHP_VERSION)); exit(1); } printf("php %s ok\n", PHP_VERSION);'
+	@command -v $(COMPOSER) >/dev/null || { echo "composer not found"; exit 1; }
+	@docker info >/dev/null 2>&1 || { echo "docker is not running"; exit 1; }
+	@$(PHP) -r 'foreach (["pdo_pgsql"] as $$e) { if (!extension_loaded($$e)) { fwrite(STDERR, "missing required extension: $$e\n"); exit(1); } } echo "extensions ok\n";'
+	@$(PHP) -r 'foreach (["redis" => "faster cache and locks (predis is used otherwise)", "amqp" => "only needed when the async transport moves to RabbitMQ"] as $$e => $$why) { if (!extension_loaded($$e)) { echo "optional extension $$e missing — $$why\n"; } }'
+
 .PHONY: init
-init: ## First run: install deps, fetch the RoadRunner binary, start infra, migrate
+init: check-env ## First run: install deps, fetch the RoadRunner binary, start infra, migrate
 	$(COMPOSER) install
 	$(PHP) vendor/bin/rr get-binary --location ./bin
 	chmod +x $(RR)
@@ -28,6 +36,10 @@ fresh: ## Destroy everything and rebuild from scratch — the check that matters
 	docker compose down -v --remove-orphans
 	$(MAKE) up
 	$(MAKE) db
+
+.PHONY: up-app
+up-app: ## Run the app in a container too — no PHP needed on the host
+	docker compose -f compose.yaml -f compose.app.yaml up -d --build --wait
 
 .PHONY: logs
 logs: ## Tail infrastructure logs
