@@ -1,8 +1,44 @@
-# Infrastructure for local development.
-# The application itself runs on the host under RoadRunner (`make serve`) —
-# on macOS that is dramatically faster than PHP inside a container,
-# and it keeps the worker lifecycle visible while we learn it.
+# Everything runs here, including the application. There is no host PHP in this
+# project: the image you develop on and the image that ships are the same build,
+# differing only by target.
 services:
+  app:
+    build:
+      context: .
+      dockerfile: docker/php/Dockerfile
+      target: dev
+    # Bind-mounted whole, vendor included, so PhpStorm indexes the real files and
+    # a save is visible to the worker on the next request. If vendor ever makes
+    # the mount slow, move it to a named volume — but measure first.
+    volumes:
+      - .:/app:cached
+    environment:
+      APP_ENV: dev
+      APP_DEBUG: 1
+      XDEBUG_MODE: ${XDEBUG_MODE:-off}
+      DATABASE_URL: "postgresql://auction:auction@postgres:5432/auction?serverVersion=17&charset=utf8"
+      REDIS_URL: redis://redis:6379
+      LOCK_DSN: redis://redis:6379
+      MESSENGER_TRANSPORT_DSN: doctrine://default?queue_name=async
+      MESSENGER_FAILURE_TRANSPORT_DSN: doctrine://default?queue_name=failed
+      CENTRIFUGO_API_URL: http://centrifugo:8000/api
+      MAILER_DSN: smtp://mailpit:1025
+    ports:
+      - "8080:8080"   # http
+      - "2112:2112"   # prometheus
+      - "2114:2114"   # roadrunner status / health
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "sh", "-c", "wget -qO- http://127.0.0.1:8080/_health >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
   postgres:
     image: postgres:17-alpine
     environment:

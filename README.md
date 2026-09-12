@@ -11,38 +11,38 @@ transactional outbox, RoadRunner, Centrifugo, LiveKit.
 
 ## Требования
 
-PHP **8.4+**, Composer, Docker. На macOS:
+**Docker. Больше ничего.** PHP на хост ставить не нужно — образ, в котором ты
+разрабатываешь, и образ, который уедет в продакшн, это одна и та же сборка,
+отличающаяся только таргетом. Расхождение «у меня работает» закрыто конструктивно,
+а не обещанием.
 
 ```bash
-brew install php@8.4 && brew link --overwrite --force php@8.4
-php -v    # должно быть 8.4 или новее
+make check-env   # проверит docker и скажет, что больше ничего не надо
 ```
-
-Расширения: обязателен `pdo_pgsql`. `redis` и `amqp` — опциональны: без
-`ext-redis` кэш и блокировки работают через predis, а `ext-amqp` понадобится
-только на неделе 8, когда асинхронный транспорт переедет с Doctrine на RabbitMQ.
-
-Не хочется ставить PHP на хост — есть `make up-app`: приложение поднимается в
-контейнере со всеми расширениями. Хостовой путь остаётся основным: на macOS он
-заметно быстрее, и наблюдать за воркером RoadRunner проще, когда процесс свой.
 
 ## Быстрый старт
 
 ```bash
-make check-env # проверить, что хост готов (запускается сам внутри make init)
-make init      # composer install, бинарь RoadRunner, инфраструктура, миграции
-make serve     # приложение под RoadRunner в dev-режиме → http://127.0.0.1:8080
+make init      # собрать образ, поставить зависимости, поднять всё, накатить миграции
+make logs      # смотреть, как живёт приложение
 make qa        # всё, что гоняет CI: стиль, PHPStan, deptrac, тесты
 ```
 
-Проверка, что живо:
+Приложение поднимается вместе с инфраструктурой: `make up` — и на
+http://127.0.0.1:8080 уже RoadRunner. Правка в редакторе видна воркеру со
+следующего запроса — исходники примонтированы, в dev-конфиге один воркер в
+debug-режиме. Перезапуск нужен только после изменений в `.rr.yaml` и `config/`:
+`make restart`.
+
+Команды внутрь контейнера:
 
 ```bash
-curl http://127.0.0.1:8080/_health
-curl http://127.0.0.1:8080/_health/worker
+make console c="debug:router"
+make composer c="require foo/bar"
+make sh
 ```
 
-`make help` покажет остальное.
+Отладчик выключен, пока не попросишь: `XDEBUG_MODE=debug make up`.
 
 ## Что поднимается
 
@@ -53,7 +53,7 @@ curl http://127.0.0.1:8080/_health/worker
 | RabbitMQ | 5672 / 15672 | Ждёт неделю 8. До тех пор async-транспорт — Doctrine |
 | Centrifugo | 8000 | WebSocket: ставки, чат, presence |
 | Mailpit | 1025 / 8025 | Почта в разработке |
-| RoadRunner | 8080 / 2112 / 2114 | Приложение, Prometheus, health |
+| app (RoadRunner) | 8080 / 2112 / 2114 | Приложение, Prometheus, health |
 
 ## Устройство
 
@@ -98,8 +98,7 @@ src/
   решение.
 
 ```bash
-make serve-prod
-RR_BASE_URL=http://127.0.0.1:8080 make test-integration
+make test-worker
 ```
 
 ## Качество
@@ -111,5 +110,6 @@ RR_BASE_URL=http://127.0.0.1:8080 make test-integration
 | `make cs` / `make cs-fix` | PER-CS 2.0 + strict types |
 | `make test-unit` | Домен, без контейнера и без I/O — должно оставаться быстрым |
 | `make test-integration` | Postgres, Redis, RabbitMQ |
+| `make test-worker` | 200 запросов в один воркер, падает на росте памяти |
 | `make infection` | Мутационное тестирование домена, MSI ≥ 85 |
 | `make fresh` | Снести всё и поднять заново — проверка, которая имеет значение |
