@@ -1,0 +1,28 @@
+{
+  "token_hmac_secret_key": "dev_token_secret_change_me",
+  "api_key": "dev_api_key_change_me",
+  "admin": true,
+  "admin_password": "dev_admin_password",
+  "admin_secret": "dev_admin_secret",
+  "allowed_origins": ["http://localhost:5173", "http://localhost:8080"],
+  "allow_subscribe_for_client": false,
+  "client_channel_limit": 64,
+  "namespaces": [
+    {
+      "name": "auction",
+      "presence": true,
+      "join_leave": false,
+      "history_size": 200,
+      "history_ttl": "300s",
+      "force_recovery": true
+    },
+    {
+      "name": "chat",
+      "presence": true,
+      "join_leave": true,
+      "history_size": 50,
+      "history_ttl": "120s",
+      "force_recovery": false
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+version: "3"
+
+server:
+  command: "php public/index.php"
+  relay: pipes
+
+http:
+  address: 0.0.0.0:8080
+  middleware: ["static"]
+  static:
+    dir: "public"
+    forbid: [".php", ".htaccess", ".env"]
+  pool:
+    # One worker and debug mode: the worker is recreated per request,
+    # so code changes are picked up without restarting the server.
+    num_workers: 1
+    debug: true
+
+rpc:
+  address: tcp://127.0.0.1:6001
+
+metrics:
+  address: 0.0.0.0:2112
+
+status:
+  address: 0.0.0.0:2114
+
+logs:
+  mode: development
+  level: debug

@@ -1,0 +1,105 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PHP_VERSION: '8.4'
+
+jobs:
+  static:
+    name: Static analysis
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ env.PHP_VERSION }}
+          extensions: ctype, iconv, json, sockets, pdo_pgsql, redis, amqp
+          coverage: none
+          tools: composer:v2
+
+      - uses: ramsey/composer-install@v3
+
+      - name: Code style
+        run: vendor/bin/php-cs-fixer check --diff
+
+      - name: PHPStan (level 10 + domain rules)
+        run: vendor/bin/phpstan analyse --memory-limit=1G --error-format=github
+
+      - name: Layer boundaries
+        run: vendor/bin/deptrac analyse --config-file=deptrac-layers.yaml --no-progress --formatter=github-actions
+
+      - name: Bounded context boundaries
+        run: vendor/bin/deptrac analyse --config-file=deptrac-contexts.yaml --no-progress --formatter=github-actions
+
+      - name: Rector (no pending refactorings)
+        run: vendor/bin/rector process --dry-run --no-progress-bar
+
+  tests:
+    name: Tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: auction
+          POSTGRES_PASSWORD: auction
+          POSTGRES_DB: auction_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U auction"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ env.PHP_VERSION }}
+          extensions: ctype, iconv, json, sockets, pdo_pgsql, redis
+          coverage: xdebug
+          tools: composer:v2
+
+      - uses: ramsey/composer-install@v3
+
+      - name: Domain tests
+        run: vendor/bin/phpunit --testsuite=Unit
+
+      - name: Integration tests
+        run: vendor/bin/phpunit --testsuite=Integration --exclude-group=roadrunner
+        env:
+          DATABASE_URL: postgresql://auction:auction@127.0.0.1:5432/auction_test?serverVersion=17&charset=utf8
+          REDIS_URL: redis://127.0.0.1:6379
+
+      - name: Mutation testing
+        run: vendor/bin/infection --threads=max --no-progress --min-msi=85 --min-covered-msi=90
+
+  environment:
+    name: make up on a clean machine
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Start infrastructure
+        run: make up
+
+      - name: Everything reports healthy
+        run: docker compose ps --format '{{.Service}} {{.Status}}'
+
+      - name: Tear down
+        if: always()
+        run: docker compose down -v

@@ -1,0 +1,7 @@
+# Defaults of baldinof/roadrunner-bundle are deliberate here: the bundle already
+# resets the Doctrine EntityManager and clears request-scoped state between
+# requests. Anything we add must be justified — every knob here is a way for
+# state to survive a request boundary.
+#
+# See docs/adr/0006 and tests/Integration/WorkerStateLeakTest.php
+baldinof_road_runner: ~

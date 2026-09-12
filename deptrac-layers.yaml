@@ -1,0 +1,36 @@
+# Layer boundaries. Infrastructure may know Application and Domain.
+# Application may know Domain. Domain knows nothing but itself.
+#
+# This file is the difference between "modular monolith" and "folders".
+parameters:
+  paths:
+    - ./src
+  layers:
+    - name: Domain
+      collectors:
+        - type: directory
+          value: src/[A-Za-z]+/Domain/.*
+    - name: Application
+      collectors:
+        - type: directory
+          value: src/[A-Za-z]+/Application/.*
+    - name: Infrastructure
+      collectors:
+        - type: directory
+          value: src/[A-Za-z]+/Infrastructure/.*
+    - name: Contract
+      collectors:
+        - type: directory
+          value: src/Shared/Contract/.*
+
+  ruleset:
+    Domain:
+      - Contract
+    Application:
+      - Domain
+      - Contract
+    Infrastructure:
+      - Application
+      - Domain
+      - Contract
+    Contract: ~

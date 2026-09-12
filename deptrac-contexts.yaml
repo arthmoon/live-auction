@@ -1,0 +1,41 @@
+# Bounded context boundaries. A context may not reference another context's
+# classes at all — they talk through integration events in Shared\Contract.
+#
+# When this file starts failing, it is usually because a shortcut looked
+# harmless. That is exactly the moment it is worth catching.
+parameters:
+  paths:
+    - ./src
+  layers:
+    - name: Shared
+      collectors: [{ type: directory, value: src/Shared/.* }]
+    - name: Identity
+      collectors: [{ type: directory, value: src/Identity/.* }]
+    - name: Catalog
+      collectors: [{ type: directory, value: src/Catalog/.* }]
+    - name: Auction
+      collectors: [{ type: directory, value: src/Auction/.* }]
+    - name: Bidding
+      collectors: [{ type: directory, value: src/Bidding/.* }]
+    - name: Live
+      collectors: [{ type: directory, value: src/Live/.* }]
+    - name: Chat
+      collectors: [{ type: directory, value: src/Chat/.* }]
+    - name: Settlement
+      collectors: [{ type: directory, value: src/Settlement/.* }]
+    - name: Notification
+      collectors: [{ type: directory, value: src/Notification/.* }]
+    - name: Reporting
+      collectors: [{ type: directory, value: src/Reporting/.* }]
+
+  ruleset:
+    Shared: ~
+    Identity: [Shared]
+    Catalog: [Shared]
+    Auction: [Shared]
+    Bidding: [Shared]
+    Live: [Shared]
+    Chat: [Shared]
+    Settlement: [Shared]
+    Notification: [Shared]
+    Reporting: [Shared]

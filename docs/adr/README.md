@@ -1,0 +1,14 @@
+# Architecture Decision Records
+
+Формат — [MADR](https://adr.github.io/madr/). Правило проекта: ADR пишется **в момент
+принятия решения**, а не в конце. Если решение нельзя объяснить на одной странице
+вместе с отклонённой альтернативой — оно ещё не принято.
+
+| # | Решение | Статус |
+|---|---|---|
+| [0001](0001-modular-monolith.md) | Модульный монолит вместо микросервисов | Accepted |
+| [0002](0002-framework-free-domain.md) | Домен без фреймворка, Symfony только в инфраструктуре | Accepted |
+| [0003](0003-centrifugo-over-custom-gateway.md) | Centrifugo вместо своего WebSocket-шлюза | Accepted |
+| [0004](0004-no-event-sourcing.md) | Отказ от Event Sourcing в пользу журнала domain_events | Accepted |
+| [0005](0005-bid-concurrency-strategy.md) | Пессимистичная блокировка как стартовая стратегия конкурентности | Accepted |
+| [0006](0006-roadrunner-runtime.md) | RoadRunner как рантайм приложения | Accepted |

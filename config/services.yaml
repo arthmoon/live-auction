@@ -1,0 +1,19 @@
+parameters:
+    bidding.concurrency_strategy: '%env(string:BIDDING_CONCURRENCY_STRATEGY)%'
+
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+
+    # Infrastructure is wired by convention. Domain and Application layers are
+    # deliberately NOT auto-registered: everything there is either a plain object
+    # created by the code that owns it, or explicitly wired below. This is what
+    # keeps the domain free of the container.
+    App\:
+        resource: '../src/*/Infrastructure'
+
+    App\Shared\Infrastructure\:
+        resource: '../src/Shared/Infrastructure'
+
+    Psr\Clock\ClockInterface: '@App\Shared\Infrastructure\Clock\SystemClock'

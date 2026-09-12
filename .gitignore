@@ -1,0 +1,17 @@
+/.env.local
+/.env.local.php
+/.env.*.local
+/vendor/
+/var/
+/bin/rr
+/public/bundles/
+/node_modules/
+/.php-cs-fixer.cache
+/.phpunit.result.cache
+/.phpunit.cache/
+/phpstan.cache/
+/infection.log
+/build/
+/.idea/
+/.vscode/
+.DS_Store

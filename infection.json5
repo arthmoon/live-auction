@@ -1,0 +1,20 @@
+{
+  // Mutation testing runs against the domain only: that is where the rules that
+  // matter live, and it is the only part fast enough to mutate thousands of times.
+  $schema: "vendor/infection/infection/resources/schema.json",
+  source: {
+    directories: ["src/*/Domain"]
+  },
+  mutators: {
+    "@default": true
+  },
+  testFramework: "phpunit",
+  testFrameworkOptions: "--testsuite=Unit",
+  logs: {
+    text: "var/infection.log",
+    stryker: { badge: "main" }
+  },
+  minMsi: 85,
+  minCoveredMsi: 90,
+  timeout: 10
+}
