@@ -1,5 +1,5 @@
 controllers:
     resource:
-        path: ../src/
+        path: ../src/*/Infrastructure/Http/
         namespace: App
     type: attribute

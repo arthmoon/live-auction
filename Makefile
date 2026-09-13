@@ -78,8 +78,9 @@ composer: ## Run composer: make composer c="require foo/bar"
 ## —— Database ———————————————————————————————————————————————————————
 
 .PHONY: db
-db: ## Run migrations on dev and test databases
+db: ## Run migrations and create transport tables, on dev and test databases
 	$(EXEC) php bin/console doctrine:migrations:migrate --no-interaction --allow-no-migration
+	$(EXEC) php bin/console messenger:setup-transports
 	$(EXEC) php bin/console doctrine:migrations:migrate --no-interaction --allow-no-migration --env=test
 
 .PHONY: psql

@@ -13,7 +13,4 @@ services:
     App\:
         resource: '../src/*/Infrastructure'
 
-    App\Shared\Infrastructure\:
-        resource: '../src/Shared/Infrastructure'
-
     Psr\Clock\ClockInterface: '@App\Shared\Infrastructure\Clock\SystemClock'

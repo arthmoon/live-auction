@@ -1,5 +1,9 @@
 framework:
     messenger:
+        # Three buses, so Symfony needs to be told which one plain
+        # MessageBusInterface means. Commands are the common case; queries and
+        # events are injected by their named aliases ($queryBus, $eventBus).
+        default_bus: command.bus
         failure_transport: failed
 
         transports:

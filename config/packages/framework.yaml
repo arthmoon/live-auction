@@ -4,7 +4,6 @@ framework:
     handle_all_throwables: true
     php_errors:
         log: true
-    session: false
     validation:
         email_validation_mode: html5
     serializer:
