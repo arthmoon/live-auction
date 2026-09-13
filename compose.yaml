@@ -13,16 +13,11 @@ services:
     volumes:
       - .:/app:cached
     environment:
-      APP_ENV: dev
-      APP_DEBUG: 1
+      # Everything else comes from .env, which now describes the docker network.
+      # A real environment variable always wins over .env, so restating them here
+      # would silently override .env.test and point the test suite at the dev
+      # database.
       XDEBUG_MODE: ${XDEBUG_MODE:-off}
-      DATABASE_URL: "postgresql://auction:auction@postgres:5432/auction?serverVersion=17&charset=utf8"
-      REDIS_URL: redis://redis:6379
-      LOCK_DSN: redis://redis:6379
-      MESSENGER_TRANSPORT_DSN: doctrine://default?queue_name=async
-      MESSENGER_FAILURE_TRANSPORT_DSN: doctrine://default?queue_name=failed
-      CENTRIFUGO_API_URL: http://centrifugo:8000/api
-      MAILER_DSN: smtp://mailpit:1025
     ports:
       - "${APP_HTTP_PORT:-8080}:8080"   # http
       - "${APP_METRICS_PORT:-2112}:2112"   # prometheus
