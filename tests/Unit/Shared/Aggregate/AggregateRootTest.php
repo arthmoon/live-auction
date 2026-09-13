@@ -80,7 +80,9 @@ final class AggregateRootTest extends TestCase
         $aggregate = new TestAggregate();
         $aggregate->doSomething($at);
         $events = $aggregate->releaseEvents();
-        $event = $events[0] ?? self::fail('the aggregate recorded nothing');
+
+        self::assertCount(1, $events);
+        $event = $events[0];
 
         self::assertSame(
             $at->format(DATE_RFC3339_EXTENDED),
@@ -98,8 +100,8 @@ final class AggregateRootTest extends TestCase
         $events = $aggregate->releaseEvents();
 
         self::assertCount(2, $events);
-        $first = $events[0] ?? self::fail('missing first event');
-        $second = $events[1] ?? self::fail('missing second event');
+        $first = $events[0];
+        $second = $events[1];
 
         self::assertSame('test.something_happened', $first::eventName());
         self::assertSame(1, $first::schemaVersion());
