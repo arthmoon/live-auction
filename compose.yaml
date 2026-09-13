@@ -24,9 +24,9 @@ services:
       CENTRIFUGO_API_URL: http://centrifugo:8000/api
       MAILER_DSN: smtp://mailpit:1025
     ports:
-      - "8080:8080"   # http
-      - "2112:2112"   # prometheus
-      - "2114:2114"   # roadrunner status / health
+      - "${APP_HTTP_PORT:-8080}:8080"   # http
+      - "${APP_METRICS_PORT:-2112}:2112"   # prometheus
+      - "${APP_STATUS_PORT:-2114}:2114"   # roadrunner status / health
     extra_hosts:
       - "host.docker.internal:host-gateway"
     depends_on:
@@ -45,7 +45,7 @@ services:
       POSTGRES_USER: auction
       POSTGRES_PASSWORD: auction
       POSTGRES_DB: auction
-    ports: ["5432:5432"]
+    ports: ["${POSTGRES_PORT:-5432}:5432"]
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./docker/postgres/init-test-db.sh:/docker-entrypoint-initdb.d/init-test-db.sh:ro
@@ -58,7 +58,7 @@ services:
   redis:
     image: redis:7-alpine
     command: ["redis-server", "--appendonly", "no", "--save", ""]
-    ports: ["6379:6379"]
+    ports: ["${REDIS_PORT:-6379}:6379"]
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
@@ -70,7 +70,7 @@ services:
     environment:
       RABBITMQ_DEFAULT_USER: auction
       RABBITMQ_DEFAULT_PASS: auction
-    ports: ["5672:5672", "15672:15672"]
+    ports: ["${RABBITMQ_PORT:-5672}:5672", "${RABBITMQ_UI_PORT:-15672}:15672"]
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
       interval: 10s
@@ -82,7 +82,7 @@ services:
     command: ["centrifugo", "-c", "/centrifugo/config.json"]
     volumes:
       - ./docker/centrifugo/config.json:/centrifugo/config.json:ro
-    ports: ["8000:8000"]
+    ports: ["${CENTRIFUGO_PORT:-8000}:8000"]
     ulimits:
       nofile: { soft: 65536, hard: 65536 }
     healthcheck:
@@ -93,30 +93,9 @@ services:
 
   mailpit:
     image: axllent/mailpit:latest
-    ports: ["1025:1025", "8025:8025"]
+    ports: ["${MAILPIT_SMTP_PORT:-1025}:1025", "${MAILPIT_UI_PORT:-8025}:8025"]
 
-###> doctrine/doctrine-bundle ###
-  database:
-    image: postgres:${POSTGRES_VERSION:-16}-alpine
-    environment:
-      POSTGRES_DB: ${POSTGRES_DB:-app}
-      # You should definitely change the password in production
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-!ChangeMe!}
-      POSTGRES_USER: ${POSTGRES_USER:-app}
-    healthcheck:
-      test: ["CMD", "pg_isready", "-d", "${POSTGRES_DB:-app}", "-U", "${POSTGRES_USER:-app}"]
-      timeout: 5s
-      retries: 5
-      start_period: 60s
-    volumes:
-      - database_data:/var/lib/postgresql/data:rw
-      # You may use a bind-mounted host directory instead, so that it is harder to accidentally remove the volume and lose all your data!
-      # - ./docker/db/data:/var/lib/postgresql/data:rw
-###< doctrine/doctrine-bundle ###
 
 volumes:
   pgdata:
 
-###> doctrine/doctrine-bundle ###
-  database_data:
-###< doctrine/doctrine-bundle ###
