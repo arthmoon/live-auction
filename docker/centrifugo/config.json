@@ -4,9 +4,14 @@
   "admin": true,
   "admin_password": "dev_admin_password",
   "admin_secret": "dev_admin_secret",
-  "allowed_origins": ["http://localhost:5173", "http://localhost:8080"],
+  "allowed_origins": [
+    "http://localhost:5173",
+    "http://localhost:8090"
+  ],
   "allow_subscribe_for_client": false,
   "client_channel_limit": 64,
+  "health": true,
+  "prometheus": true,
   "namespaces": [
     {
       "name": "auction",

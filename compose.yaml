@@ -87,9 +87,10 @@ services:
       nofile: { soft: 65536, hard: 65536 }
     healthcheck:
       test: ["CMD", "sh", "-c", "wget -qO- http://127.0.0.1:8000/health || exit 1"]
-      interval: 10s
-      timeout: 5s
-      retries: 10
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 15s
 
   mailpit:
     image: axllent/mailpit:latest
