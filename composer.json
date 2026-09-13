@@ -94,6 +94,9 @@
             "allow-contrib": true,
             "require": "7.4.*",
             "docker": false
+        },
+        "runtime": {
+            "class": "Baldinof\\RoadRunnerBundle\\Runtime\\Runtime"
         }
     },
     "suggest": {
