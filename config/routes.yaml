@@ -1,5 +1,9 @@
 controllers:
+    # The whole of src/, because the attribute route loader resolves this through
+    # FileLocator, which does not understand globs — unlike `resource` in
+    # services.yaml, where a glob is fine. Scanning costs nothing at runtime:
+    # the result is compiled into the cached router once.
     resource:
-        path: ../src/*/Infrastructure/Http/
+        path: ../src/
         namespace: App
     type: attribute
