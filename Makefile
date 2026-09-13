@@ -79,9 +79,13 @@ composer: ## Run composer: make composer c="require foo/bar"
 
 .PHONY: db
 db: ## Run migrations and create transport tables, on dev and test databases
-	$(EXEC) php bin/console doctrine:migrations:migrate --no-interaction --allow-no-migration
+	@if ls migrations/Version*.php >/dev/null 2>&1; then \
+		$(EXEC) php bin/console doctrine:migrations:migrate --no-interaction --allow-no-migration; \
+		$(EXEC) php bin/console doctrine:migrations:migrate --no-interaction --allow-no-migration --env=test; \
+	else \
+		echo "no migrations yet — the first one arrives with the Auction context"; \
+	fi
 	$(EXEC) php bin/console messenger:setup-transports
-	$(EXEC) php bin/console doctrine:migrations:migrate --no-interaction --allow-no-migration --env=test
 
 .PHONY: psql
 psql: ## Open a psql shell

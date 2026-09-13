@@ -81,7 +81,10 @@ final class AggregateRootTest extends TestCase
         $aggregate->doSomething($at);
         [$event] = $aggregate->releaseEvents();
 
-        self::assertEquals($at, $event->occurredAt());
+        self::assertSame(
+            $at->format(DATE_RFC3339_EXTENDED),
+            $event->occurredAt()->format(DATE_RFC3339_EXTENDED),
+        );
     }
 
     public function testEventsHaveStableNamesAndUniqueIds(): void

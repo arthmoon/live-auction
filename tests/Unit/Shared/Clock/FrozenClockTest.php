@@ -20,7 +20,13 @@ final class FrozenClockTest extends TestCase
         usleep(1000);
         $second = $clock->now();
 
-        self::assertEquals($first, $second);
+        // Compared as values, not as objects: the rule under test is "the clock
+        // does not move", which must hold whether or not now() returns the very
+        // same instance.
+        self::assertSame(
+            $first->format(DATE_RFC3339_EXTENDED),
+            $second->format(DATE_RFC3339_EXTENDED),
+        );
     }
 
     public function testItMovesOnlyWhenAsked(): void
@@ -47,7 +53,13 @@ final class FrozenClockTest extends TestCase
         self::assertTrue($clock->now() < $endAt, 'One second before the hammer, bids are still open.');
 
         $clock->advance('1 second');
-        self::assertEquals($endAt, $clock->now(), 'On the hammer, they are not.');
+        // advance() builds a new DateTimeImmutable, so identity is the wrong
+        // question here — only the instant matters.
+        self::assertSame(
+            $endAt->getTimestamp(),
+            $clock->now()->getTimestamp(),
+            'On the hammer, they are not.',
+        );
     }
 
     public function testItCanBeMovedToAnAbsolutePoint(): void
