@@ -8,7 +8,14 @@ when@dev:
                 type: stream
                 path: "php://stderr"
                 level: debug
-                channels: ["!event"]
+                # Doctrine at debug level prints every query it runs, which buries
+                # the output of any console command in SQL. Turn it back on when
+                # you actually want to watch queries.
+                channels: ["!event", "!doctrine"]
+            console:
+                type: console
+                process_psr_3_messages: false
+                channels: ["!event", "!doctrine", "!console"]
 
 when@test:
     monolog:

@@ -1,7 +1,15 @@
-# Defaults of baldinof/roadrunner-bundle are deliberate here: the bundle already
-# resets the Doctrine EntityManager and clears request-scoped state between
-# requests. Anything we add must be justified — every knob here is a way for
-# state to survive a request boundary.
+# Guarded by environment because the bundle itself is only registered in dev and
+# prod (see config/bundles.php). Tests boot the kernel directly on SymfonyRuntime
+# and never speak goridge, so loading it there would be dead weight — and, until
+# this guard existed, a hard failure.
+#
+# The configuration is empty on purpose. The bundle already resets the Doctrine
+# EntityManager and clears request-scoped state between requests; every knob
+# added here is another way for state to survive a request boundary.
 #
 # See docs/adr/0006 and tests/Integration/WorkerStateLeakTest.php
-baldinof_road_runner: ~
+when@dev:
+    baldinof_road_runner: {}
+
+when@prod:
+    baldinof_road_runner: {}
