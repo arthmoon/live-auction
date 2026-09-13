@@ -1,16 +1,10 @@
-/.env.local
-/.env.local.php
-/.env.*.local
-/vendor/
-/var/
-/bin/rr
-/public/bundles/
+# Project-specific. Flex maintains its own blocks below; keep additions here so
+# a recipe update never rewrites them.
+/phpstan.neon
+/deptrac.yaml
+/.deptrac.cache
+*.log
 /node_modules/
-/.php-cs-fixer.cache
-/.phpunit.result.cache
-/.phpunit.cache/
-/phpstan.cache/
-/infection.log
 /build/
 /.idea/
 /.vscode/
@@ -42,8 +36,13 @@ phpstan.neon
 ###> phpunit/phpunit ###
 /phpunit.xml
 /.phpunit.cache/
+/.phpunit.result.cache
 ###< phpunit/phpunit ###
 
 ###> qossmic/deptrac ###
 /.deptrac.cache
 ###< qossmic/deptrac ###
+
+###> infection/infection ###
+/infection.log
+###< infection/infection ###
