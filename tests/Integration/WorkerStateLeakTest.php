@@ -53,14 +53,14 @@ final class WorkerStateLeakTest extends TestCase
 
         $sample = function () use ($client): array {
             try {
-                $response = $client->request('GET', $this->baseUrl.'/_health/worker');
+                $response = $client->request('GET', $this->baseUrl . '/_health/worker');
 
                 /** @var array{pid: int, requests_served: int, memory_mb: float} $data */
                 $data = $response->toArray();
 
                 return $data;
             } catch (TransportExceptionInterface $e) {
-                self::markTestSkipped(sprintf('RoadRunner is not reachable at %s: %s', $this->baseUrl, $e->getMessage()));
+                self::markTestSkipped(\sprintf('RoadRunner is not reachable at %s: %s', $this->baseUrl, $e->getMessage()));
             }
         };
 
@@ -86,7 +86,7 @@ final class WorkerStateLeakTest extends TestCase
         self::assertLessThanOrEqual(
             self::ALLOWED_GROWTH_MB,
             $growth,
-            sprintf(
+            \sprintf(
                 'Worker memory grew by %.2f MB over %d requests (%.2f -> %.2f MB). Something is surviving the request boundary.',
                 $growth,
                 self::MEASURED_REQUESTS,

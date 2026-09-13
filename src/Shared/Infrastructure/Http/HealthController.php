@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Shared\Infrastructure\Http;
 
 use Psr\Clock\ClockInterface;
-use Symfony\Component\DependencyInjection\Attribute\AsController;
+use Symfony\Component\HttpKernel\Attribute\AsController;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\Routing\Attribute\Route;
 
@@ -15,8 +15,7 @@ final readonly class HealthController
     public function __construct(
         private ClockInterface $clock,
         private WorkerLifetime $lifetime,
-    ) {
-    }
+    ) {}
 
     #[Route('/_health', name: 'health', methods: ['GET'])]
     public function health(): JsonResponse

@@ -36,7 +36,7 @@ final class NoFloatMoneyRule implements Rule
         $errors = [];
 
         foreach ($node->getParams() as $param) {
-            if (!$param->var instanceof Node\Expr\Variable || !is_string($param->var->name)) {
+            if (!$param->var instanceof Node\Expr\Variable || !\is_string($param->var->name)) {
                 continue;
             }
 
@@ -48,7 +48,7 @@ final class NoFloatMoneyRule implements Rule
                 continue;
             }
 
-            $errors[] = RuleErrorBuilder::message(sprintf(
+            $errors[] = RuleErrorBuilder::message(\sprintf(
                 'Parameter $%s is a monetary value and must not be float. Use App\Shared\Domain\Money\Money or an int of minor units.',
                 $param->var->name,
             ))

@@ -41,7 +41,7 @@ final class NoAmbientTimeInDomainRule implements Rule
         }
 
         $instantiated = $node->class->toString();
-        if (!in_array($instantiated, self::FORBIDDEN, true)) {
+        if (!\in_array($instantiated, self::FORBIDDEN, true)) {
             return [];
         }
 
@@ -55,7 +55,7 @@ final class NoAmbientTimeInDomainRule implements Rule
         }
 
         return [
-            RuleErrorBuilder::message(sprintf(
+            RuleErrorBuilder::message(\sprintf(
                 'Domain code must not instantiate %s directly. Inject Psr\Clock\ClockInterface and call now().',
                 $instantiated,
             ))

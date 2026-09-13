@@ -19,9 +19,7 @@ use Stringable;
  */
 final readonly class Money implements Stringable
 {
-    private function __construct(private BrickMoney $amount)
-    {
-    }
+    private function __construct(private BrickMoney $amount) {}
 
     /**
      * @param int $minor amount in minor units (cents, kopeks)

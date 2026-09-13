@@ -9,13 +9,9 @@ use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 
-final readonly class TestAuctionId extends AggregateId
-{
-}
+final readonly class TestAuctionId extends AggregateId {}
 
-final readonly class TestUserId extends AggregateId
-{
-}
+final readonly class TestUserId extends AggregateId {}
 
 #[CoversClass(AggregateId::class)]
 final class AggregateIdTest extends TestCase

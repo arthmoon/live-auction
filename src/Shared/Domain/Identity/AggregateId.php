@@ -20,9 +20,7 @@ use Symfony\Component\Uid\Uuid;
  */
 abstract readonly class AggregateId implements Stringable
 {
-    final private function __construct(public string $value)
-    {
-    }
+    final private function __construct(public string $value) {}
 
     public static function generate(): static
     {
@@ -33,7 +31,7 @@ abstract readonly class AggregateId implements Stringable
     {
         if (!Uuid::isValid($value)) {
             throw new InvalidArgumentException(
-                sprintf('"%s" is not a valid %s.', $value, static::class),
+                \sprintf('"%s" is not a valid %s.', $value, static::class),
             );
         }
 
