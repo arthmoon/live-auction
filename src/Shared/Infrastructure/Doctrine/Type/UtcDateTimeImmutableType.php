@@ -38,7 +38,7 @@ final class UtcDateTimeImmutableType extends Type
 {
     public const string NAME = 'utc_datetime_immutable';
 
-    private static ?DateTimeZone $utc = null;
+    private ?DateTimeZone $utc = null;
 
     public function getSQLDeclaration(array $column, AbstractPlatform $platform): string
     {
@@ -56,7 +56,7 @@ final class UtcDateTimeImmutableType extends Type
         }
 
         return DateTimeImmutable::createFromInterface($value)
-            ->setTimezone(self::utc())
+            ->setTimezone($this->utc())
             ->format('Y-m-d H:i:s.uP');
     }
 
@@ -67,7 +67,7 @@ final class UtcDateTimeImmutableType extends Type
         }
 
         if ($value instanceof DateTimeImmutable) {
-            return $value->setTimezone(self::utc());
+            return $value->setTimezone($this->utc());
         }
 
         if (!\is_string($value)) {
@@ -75,14 +75,19 @@ final class UtcDateTimeImmutableType extends Type
         }
 
         try {
-            return (new DateTimeImmutable($value))->setTimezone(self::utc());
+            return new DateTimeImmutable($value)->setTimezone($this->utc());
         } catch (Exception $e) {
             throw ValueNotConvertible::new($value, self::NAME, $e->getMessage(), $e);
         }
     }
 
-    private static function utc(): DateTimeZone
+    /**
+     * Memoised on the instance, not statically: DBAL keeps one object per type
+     * in its registry, so an instance property is already process-wide — with
+     * none of the global state a static one would add.
+     */
+    private function utc(): DateTimeZone
     {
-        return self::$utc ??= new DateTimeZone('UTC');
+        return $this->utc ??= new DateTimeZone('UTC');
     }
 }

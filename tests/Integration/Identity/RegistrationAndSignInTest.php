@@ -25,6 +25,15 @@ final class RegistrationAndSignInTest extends WebTestCase
 
     private const string PASSWORD = 'correct horse battery staple';
 
+    /**
+     * Symfony's JsonLoginAuthenticator only engages when the request actually
+     * declares JSON. Omit this and the firewall ignores the request, the router
+     * takes it, and the login route — which has no controller by design —
+     * answers 404 "the route is wrongly configured". The message points at the
+     * route; the fault is the missing header.
+     */
+    private const array JSON = ['CONTENT_TYPE' => 'application/json'];
+
     public function testAVisitorRegistersSignsInAndReachesTheirOwnProfile(): void
     {
         $client = self::createClient();
@@ -72,7 +81,7 @@ final class RegistrationAndSignInTest extends WebTestCase
 
         // Different spelling, same mailbox: the normalisation in Email is what
         // makes this a conflict rather than a second account.
-        $client->request('POST', '/api/register', content: json_encode([
+        $client->request('POST', '/api/register', server: self::JSON, content: json_encode([
             'email' => strtoupper(self::EMAIL),
             'password' => self::PASSWORD,
         ], JSON_THROW_ON_ERROR));
@@ -99,7 +108,7 @@ final class RegistrationAndSignInTest extends WebTestCase
         $client = self::createClient();
         $this->register($client, self::EMAIL, self::PASSWORD);
 
-        $client->request('POST', '/api/login', content: json_encode([
+        $client->request('POST', '/api/login', server: self::JSON, content: json_encode([
             'email' => self::EMAIL,
             'password' => 'not the password',
         ], JSON_THROW_ON_ERROR));
@@ -112,7 +121,7 @@ final class RegistrationAndSignInTest extends WebTestCase
     {
         $client = self::createClient();
 
-        $client->request('POST', '/api/register', content: json_encode([
+        $client->request('POST', '/api/register', server: self::JSON, content: json_encode([
             'email' => 'short@example.com',
             'password' => 'eleven_chr',
         ], JSON_THROW_ON_ERROR));
@@ -126,7 +135,7 @@ final class RegistrationAndSignInTest extends WebTestCase
 
     private function register(KernelBrowser $client, string $email, string $password): string
     {
-        $client->request('POST', '/api/register', content: json_encode([
+        $client->request('POST', '/api/register', server: self::JSON, content: json_encode([
             'email' => $email,
             'password' => $password,
         ], JSON_THROW_ON_ERROR));
@@ -142,7 +151,7 @@ final class RegistrationAndSignInTest extends WebTestCase
 
     private function signIn(KernelBrowser $client, string $email, string $password): string
     {
-        $client->request('POST', '/api/login', content: json_encode([
+        $client->request('POST', '/api/login', server: self::JSON, content: json_encode([
             'email' => $email,
             'password' => $password,
         ], JSON_THROW_ON_ERROR));

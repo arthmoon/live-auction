@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Identity\Infrastructure\Security;
 
 use App\Identity\Domain\Model\User;
+use Deprecated;
 use Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface;
 use Symfony\Component\Security\Core\User\UserInterface;
 
@@ -72,9 +73,11 @@ final readonly class SecurityUser implements UserInterface, PasswordAuthenticate
     }
 
     /**
-     * Deprecated since Symfony 7.3 and empty here on purpose: nothing is held
-     * that must be wiped, because the hash is dropped by __serialize below.
+     * Still declared by UserInterface in 7.4, empty here on purpose, and marked
+     * so Symfony stops asking. Nothing needs wiping at this point: the hash is
+     * absent from __serialize below, which is where the erasing now happens.
      */
+    #[Deprecated(message: 'Credentials are dropped in __serialize() instead.', since: '7.3')]
     public function eraseCredentials(): void {}
 
     /**

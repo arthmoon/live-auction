@@ -101,7 +101,7 @@ psql: ## Open a psql shell
 ## —— Quality ————————————————————————————————————————————————————————
 
 .PHONY: qa
-qa: cs stan deptrac rector test ## Everything CI runs, locally — same steps, same order
+qa: cs stan deptrac rector db-validate test ## Everything CI runs, locally — same steps, same order
 
 .PHONY: stan
 stan: ## Static analysis (PHPStan level 10 + custom domain rules)

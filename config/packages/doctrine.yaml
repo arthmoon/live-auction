@@ -10,6 +10,15 @@ doctrine:
         # later someone would say yes.
         schema_filter: '~^(?!messenger_messages)~'
 
+        # Schema comparison reads the database back and asks DBAL which type a
+        # column is. Left alone it answers "datetimetz" for a timestamptz
+        # column, whose declaration is TIMESTAMP(0) WITH TIME ZONE — so our
+        # TIMESTAMP(6) looked like a pending change on every single run, and
+        # doctrine:schema:validate could never be satisfied. Telling DBAL how to
+        # read the column back is the other half of defining a custom type.
+        mapping_types:
+            timestamptz: utc_datetime_immutable
+
         # Value objects reach the database through these and nothing else. A
         # type per concept is verbose; the alternative is a string per concept,
         # and strings are how typed domains quietly become untyped ones.

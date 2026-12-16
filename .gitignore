@@ -4,6 +4,7 @@
 /deptrac.yaml
 /.deptrac.cache
 *.log
+/errors.txt
 /node_modules/
 /build/
 /.idea/
