@@ -8,8 +8,14 @@ use App\Identity\Application\Port\PasswordHasher;
 use App\Identity\Domain\Model\HashedPassword;
 
 /**
- * Deliberately not a hash: domain tests should not spend 100ms per case paying
- * bcrypt's cost factor. The real adapter is covered by its own integration test.
+ * Deliberately not bcrypt: domain tests should not spend 100ms per case paying
+ * its cost factor. The real adapter is covered by its own integration test.
+ *
+ * It does still hash, though. The first version here returned 'fake:'.$plain,
+ * which is not a stand-in for a hasher at all — it is a stand-in for storing
+ * the password in clear, and a test asserting the plaintext never reaches
+ * storage caught it immediately. A double that cannot fail the way the real
+ * thing fails is worse than no double.
  */
 final class FakePasswordHasher implements PasswordHasher
 {
@@ -19,7 +25,7 @@ final class FakePasswordHasher implements PasswordHasher
 
     public function hash(string $plainPassword): HashedPassword
     {
-        return HashedPassword::fromHash('fake:'.$plainPassword);
+        return HashedPassword::fromHash('fake:'.hash('sha256', $plainPassword));
     }
 
     public function verify(HashedPassword $hash, string $plainPassword): bool

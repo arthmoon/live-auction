@@ -49,11 +49,17 @@ final class RegisterUserHandlerTest extends TestCase
 
     public function testThePlaintextPasswordIsNeverStored(): void
     {
-        $id = ($this->handler)(new RegisterUser('bidder@example.com', 'correct horse battery staple'));
+        $plain = 'correct horse battery staple';
 
-        $stored = $this->users->get($id)->passwordHash()->value;
+        $id = ($this->handler)(new RegisterUser('bidder@example.com', $plain));
 
-        self::assertStringNotContainsString('correct horse battery staple', $stored);
+        $stored = $this->users->get($id)->passwordHash();
+
+        self::assertStringNotContainsString($plain, $stored->value);
+        self::assertTrue(
+            new FakePasswordHasher()->verify($stored, $plain),
+            'What was stored must be what the hasher produced — not the input, and not something else.',
+        );
     }
 
     public function testRegisteringTwiceWithTheSameAddressIsRejected(): void
