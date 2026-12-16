@@ -32,12 +32,15 @@ RUN apk add --no-cache --virtual .build-deps $PHPIZE_DEPS linux-headers \
     && apk del .build-deps
 
 COPY docker/php/dev.ini /usr/local/etc/php/conf.d/zz-dev.ini
+COPY docker/php/dev-entrypoint.sh /usr/local/bin/dev-entrypoint
 
 ENV XDEBUG_MODE=off \
     COMPOSER_MEMORY_LIMIT=-1
 
 # Source is bind-mounted at runtime — nothing is baked in, so an edit on the
-# host is visible to the worker on the next request.
+# host is visible to the worker on the next request. Which also means vendor/
+# has to exist on the host; the entrypoint checks before RoadRunner tries.
+ENTRYPOINT ["dev-entrypoint"]
 CMD ["rr", "serve", "-c", ".rr.dev.yaml"]
 
 # ---------------------------------------------------------------- prod -------

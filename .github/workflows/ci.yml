@@ -89,13 +89,13 @@ jobs:
         run: vendor/bin/infection --threads=max --no-progress --min-msi=85 --min-covered-msi=90
 
   environment:
-    name: make up on a clean machine
+    name: make init on a clean machine
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
 
-      - name: Start infrastructure
-        run: make up
+      - name: Build, install and start, exactly as a new contributor would
+        run: make init
 
       - name: Everything reports healthy
         run: docker compose ps --format '{{.Service}} {{.Status}}'
