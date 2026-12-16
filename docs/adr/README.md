@@ -12,3 +12,6 @@
 | [0004](0004-no-event-sourcing.md) | Отказ от Event Sourcing в пользу журнала domain_events | Accepted |
 | [0005](0005-bid-concurrency-strategy.md) | Пессимистичная блокировка как стартовая стратегия конкурентности | Accepted |
 | [0006](0006-roadrunner-runtime.md) | RoadRunner как рантайм приложения | Accepted |
+| [0007](0007-security-adapter-not-domain-user.md) | Фаервол получает адаптер, а не доменного пользователя | Accepted |
+| [0008](0008-utc-microsecond-timestamps.md) | Время хранится в UTC с точностью до микросекунды | Accepted |
+| [0009](0009-architecture-rules-are-executable.md) | Архитектурные правила исполняемы, а не декларативны | Accepted |
