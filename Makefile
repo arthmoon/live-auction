@@ -23,6 +23,7 @@ check-env: ## Verify the host has what it needs — which is only Docker
 init: check-env ## First run: build the image, install deps, start everything, migrate
 	$(DC) build
 	$(DC) run --rm --no-deps app composer install
+	$(DC) run --rm --no-deps app php bin/console lexik:jwt:generate-keypair --skip-if-exists
 	$(MAKE) up
 	$(MAKE) db
 
@@ -39,6 +40,7 @@ fresh: ## Destroy everything and rebuild from scratch — the check that matters
 	$(DC) down -v --remove-orphans
 	$(DC) build --no-cache
 	$(DC) run --rm --no-deps app composer install
+	$(DC) run --rm --no-deps app php bin/console lexik:jwt:generate-keypair --skip-if-exists
 	$(MAKE) up
 	$(MAKE) db
 

@@ -79,6 +79,12 @@ jobs:
       - name: Domain tests
         run: vendor/bin/phpunit --testsuite=Unit
 
+      # The keys are git-ignored, as they must be. Nothing generated them here,
+      # so every sign-in answered 500 "unable to encode the JWT token" — an
+      # error that names the configuration and not the missing file.
+      - name: Generate a JWT keypair
+        run: php bin/console lexik:jwt:generate-keypair --skip-if-exists
+
       - name: Migrate the test database
         run: php bin/console doctrine:migrations:migrate --no-interaction --allow-no-migration
         env:
