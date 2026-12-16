@@ -79,6 +79,19 @@ jobs:
       - name: Domain tests
         run: vendor/bin/phpunit --testsuite=Unit
 
+      - name: Migrate the test database
+        run: php bin/console doctrine:migrations:migrate --no-interaction --allow-no-migration
+        env:
+          DATABASE_URL: postgresql://auction:auction@127.0.0.1:5432/auction_test?serverVersion=17&charset=utf8
+
+      # If a migration does not fully describe the mapping, the schema a fresh
+      # deployment gets is not the schema the code expects — and the only place
+      # that shows up is production.
+      - name: Migrations describe the mapping completely
+        run: php bin/console doctrine:schema:validate
+        env:
+          DATABASE_URL: postgresql://auction:auction@127.0.0.1:5432/auction_test?serverVersion=17&charset=utf8
+
       - name: Integration tests
         run: vendor/bin/phpunit --testsuite=Integration --exclude-group=roadrunner
         env:

@@ -17,15 +17,13 @@ use App\Identity\Domain\Model\HashedPassword;
  * storage caught it immediately. A double that cannot fail the way the real
  * thing fails is worse than no double.
  */
-final class FakePasswordHasher implements PasswordHasher
+final readonly class FakePasswordHasher implements PasswordHasher
 {
-    public function __construct(private readonly bool $stale = false)
-    {
-    }
+    public function __construct(private bool $stale = false) {}
 
     public function hash(string $plainPassword): HashedPassword
     {
-        return HashedPassword::fromHash('fake:'.hash('sha256', $plainPassword));
+        return HashedPassword::fromHash('fake:' . hash('sha256', $plainPassword));
     }
 
     public function verify(HashedPassword $hash, string $plainPassword): bool

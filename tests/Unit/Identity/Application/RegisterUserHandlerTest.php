@@ -7,7 +7,6 @@ namespace App\Tests\Unit\Identity\Application;
 use App\Identity\Application\Command\RegisterUser;
 use App\Identity\Application\Command\RegisterUserHandler;
 use App\Identity\Domain\Exception\EmailAlreadyRegistered;
-use App\Identity\Domain\Model\Email;
 use App\Identity\Domain\Model\Role;
 use App\Identity\Domain\Model\UserStatus;
 use App\Shared\Domain\Clock\FrozenClock;

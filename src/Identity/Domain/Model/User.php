@@ -21,14 +21,13 @@ use DomainException;
 final class User extends AggregateRoot
 {
     private function __construct(
-        private UserId $id,
-        private Email $email,
+        private readonly UserId $id,
+        private readonly Email $email,
         private HashedPassword $passwordHash,
-        private Role $role,
+        private readonly Role $role,
         private UserStatus $status,
-        private DateTimeImmutable $registeredAt,
-    ) {
-    }
+        private readonly DateTimeImmutable $registeredAt,
+    ) {}
 
     public static function register(
         UserId $id,

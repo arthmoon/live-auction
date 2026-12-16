@@ -6,11 +6,25 @@ services:
         autowire: true
         autoconfigure: true
 
-    # Infrastructure is wired by convention. Domain and Application layers are
-    # deliberately NOT auto-registered: everything there is either a plain object
-    # created by the code that owns it, or explicitly wired below. This is what
-    # keeps the domain free of the container.
+    # Infrastructure is wired by convention. Domain and Application are
+    # deliberately NOT auto-registered: everything there is either a plain
+    # object created by the code that owns it, or named explicitly below. That
+    # is what keeps the container out of the domain.
     App\:
         resource: '../src/*/Infrastructure'
 
+    # The one exception, and a narrow one: command handlers have to be findable
+    # by the bus. Tagged explicitly rather than by autoconfigure, so the bus
+    # they belong to is stated and not inferred.
+    App\CommandHandlers:
+        namespace: App\
+        resource: '../src/*/Application/Command/*Handler.php'
+        tags:
+            - { name: messenger.message_handler, bus: command.bus }
+
     Psr\Clock\ClockInterface: '@App\Shared\Infrastructure\Clock\SystemClock'
+
+    # Ports to adapters. Each line is a place where the domain stated what it
+    # needs and infrastructure answered.
+    App\Identity\Domain\Repository\UserRepository: '@App\Identity\Infrastructure\Persistence\Doctrine\DoctrineUserRepository'
+    App\Identity\Application\Port\PasswordHasher: '@App\Identity\Infrastructure\Security\SymfonyPasswordHasher'

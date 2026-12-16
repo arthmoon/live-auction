@@ -90,6 +90,10 @@ db: ## Run migrations and create transport tables, on dev and test databases
 	fi
 	$(RUND) php bin/console messenger:setup-transports
 
+.PHONY: db-validate
+db-validate: ## Assert the database matches the mapping — no silent schema drift
+	$(RUND) php bin/console doctrine:schema:validate
+
 .PHONY: psql
 psql: ## Open a psql shell
 	$(DC) exec postgres psql -U auction -d auction

@@ -46,3 +46,7 @@ phpstan.neon
 ###> infection/infection ###
 /infection.log
 ###< infection/infection ###
+
+###> lexik/jwt-authentication-bundle ###
+/config/jwt/*.pem
+###< lexik/jwt-authentication-bundle ###

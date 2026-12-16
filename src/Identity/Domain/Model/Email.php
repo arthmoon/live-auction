@@ -19,9 +19,10 @@ final readonly class Email implements Stringable
 {
     public const int MAX_LENGTH = 320;
 
-    private function __construct(public string $value)
-    {
-    }
+    /**
+     * @param non-empty-string $value
+     */
+    private function __construct(public string $value) {}
 
     public static function fromString(string $value): self
     {
@@ -32,11 +33,11 @@ final readonly class Email implements Stringable
         }
 
         if (mb_strlen($normalised) > self::MAX_LENGTH) {
-            throw new InvalidArgumentException(sprintf('Email must not exceed %d characters.', self::MAX_LENGTH));
+            throw new InvalidArgumentException(\sprintf('Email must not exceed %d characters.', self::MAX_LENGTH));
         }
 
-        if (!filter_var($normalised, FILTER_VALIDATE_EMAIL)) {
-            throw new InvalidArgumentException(sprintf('"%s" is not a valid email address.', $value));
+        if (false === filter_var($normalised, FILTER_VALIDATE_EMAIL)) {
+            throw new InvalidArgumentException(\sprintf('"%s" is not a valid email address.', $value));
         }
 
         return new self($normalised);

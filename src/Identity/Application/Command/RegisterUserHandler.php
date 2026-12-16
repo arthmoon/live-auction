@@ -19,8 +19,7 @@ final readonly class RegisterUserHandler
         private UserRepository $users,
         private PasswordHasher $hasher,
         private ClockInterface $clock,
-    ) {
-    }
+    ) {}
 
     public function __invoke(RegisterUser $command): UserId
     {

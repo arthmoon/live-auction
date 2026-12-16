@@ -1,0 +1,6 @@
+# json_login intercepts this path inside the firewall, so the route needs no
+# controller — but it does need to exist, or the firewall has nothing to match
+# check_path against.
+identity_login:
+    path: /api/login
+    methods: [POST]

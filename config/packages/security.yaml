@@ -1,0 +1,54 @@
+security:
+    # Hashing is configured against the firewall's user, not the domain's: the
+    # domain User deliberately does not implement PasswordAuthenticatedUserInterface.
+    password_hashers:
+        App\Identity\Infrastructure\Security\SecurityUser: 'auto'
+
+    providers:
+        domain_users:
+            id: App\Identity\Infrastructure\Security\DomainUserProvider
+
+    firewalls:
+        dev:
+            pattern: ^/(_profiler(/|$)|_wdt/)
+            security: false
+
+        # Health endpoints answer before anything else: a liveness probe that
+        # depends on the auth stack reports the auth stack, not liveness.
+        health:
+            pattern: ^/_health
+            security: false
+
+        login:
+            pattern: ^/api/login$
+            stateless: true
+            provider: domain_users
+            json_login:
+                check_path: identity_login
+                username_path: email
+                password_path: password
+                success_handler: lexik_jwt_authentication.handler.authentication_success
+                failure_handler: lexik_jwt_authentication.handler.authentication_failure
+
+        api:
+            pattern: ^/api
+            stateless: true
+            provider: domain_users
+            jwt: ~
+
+    # Only the first matching rule applies, so the public endpoints come first.
+    access_control:
+        - { path: ^/api/register$, roles: PUBLIC_ACCESS }
+        - { path: ^/api/login$, roles: PUBLIC_ACCESS }
+        - { path: ^/api, roles: IS_AUTHENTICATED_FULLY }
+
+when@test:
+    security:
+        password_hashers:
+            # Hashing is slow by design. In tests that design is just a tax:
+            # the lowest legal parameters keep the suite honest and fast.
+            App\Identity\Infrastructure\Security\SecurityUser:
+                algorithm: auto
+                cost: 4
+                time_cost: 3
+                memory_cost: 10

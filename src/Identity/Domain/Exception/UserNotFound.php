@@ -12,11 +12,11 @@ final class UserNotFound extends RuntimeException
 {
     public static function withId(UserId $id): self
     {
-        return new self(sprintf('No user with id "%s".', $id->value));
+        return new self(\sprintf('No user with id "%s".', $id->value));
     }
 
     public static function withEmail(Email $email): self
     {
-        return new self(sprintf('No user with email "%s".', $email->value));
+        return new self(\sprintf('No user with email "%s".', $email->value));
     }
 }

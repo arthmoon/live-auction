@@ -53,7 +53,7 @@ final class EmailTest extends TestCase
         yield 'no at sign' => ['bidder.example.com'];
         yield 'no domain' => ['bidder@'];
         yield 'no local part' => ['@example.com'];
-        yield 'too long' => [str_repeat('a', 310).'@example.com'];
+        yield 'too long' => [str_repeat('a', 310) . '@example.com'];
     }
 
     public function testEqualityIgnoresTheSpelling(): void

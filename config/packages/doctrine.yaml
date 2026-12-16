@@ -3,6 +3,22 @@ doctrine:
         url: '%env(resolve:DATABASE_URL)%'
         profiling_collect_backtrace: '%kernel.debug%'
         use_savepoints: true
+
+        # Tables that exist but are not ours to model. Messenger creates its own
+        # queue table and Doctrine its migration log; without this filter every
+        # `migrations:diff` would helpfully offer to drop them, and sooner or
+        # later someone would say yes.
+        schema_filter: '~^(?!messenger_messages)~'
+
+        # Value objects reach the database through these and nothing else. A
+        # type per concept is verbose; the alternative is a string per concept,
+        # and strings are how typed domains quietly become untyped ones.
+        types:
+            utc_datetime_immutable: App\Shared\Infrastructure\Doctrine\Type\UtcDateTimeImmutableType
+            identity_user_id: App\Identity\Infrastructure\Persistence\Doctrine\Type\UserIdType
+            identity_email: App\Identity\Infrastructure\Persistence\Doctrine\Type\EmailType
+            identity_hashed_password: App\Identity\Infrastructure\Persistence\Doctrine\Type\HashedPasswordType
+
     orm:
         auto_generate_proxy_classes: '%kernel.debug%'
         # PHP 8.4 has lazy objects natively, so Doctrine no longer needs to
@@ -12,10 +28,18 @@ doctrine:
         validate_xml_mapping: true
         naming_strategy: doctrine.orm.naming_strategy.underscore_number_aware
         auto_mapping: false
-        # Mappings are declared per bounded context, in XML, so that no Doctrine
-        # attribute ever appears inside a Domain class. Contexts are added here
-        # as they appear (see docs/adr/0002).
-        mappings: []
+
+        # One mapping per bounded context, in XML, so that no Doctrine attribute
+        # ever appears inside a Domain class (docs/adr/0002). Symfony uses
+        # SimplifiedXmlDriver here: it strips the prefix from the class name, so
+        # App\Identity\Domain\Model\User maps to the file User.orm.xml.
+        mappings:
+            Identity:
+                type: xml
+                is_bundle: false
+                dir: '%kernel.project_dir%/src/Identity/Infrastructure/Persistence/Doctrine/mapping'
+                prefix: 'App\Identity\Domain\Model'
+                alias: Identity
 
 when@test:
     doctrine:

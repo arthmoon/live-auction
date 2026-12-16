@@ -43,7 +43,7 @@ final class InMemoryUserRepository implements UserRepository
 
     public function existsWithEmail(Email $email): bool
     {
-        return null !== $this->findByEmail($email);
+        return $this->findByEmail($email) instanceof User;
     }
 
     public function count(): int

@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    XML rather than attributes, on purpose: an attribute would put
+    Doctrine\ORM\Mapping into the domain, and the rule that the domain knows no
+    framework would survive exactly until the first entity.
+
+    The cost is that this file and the aggregate drift apart silently. That is
+    what validate_xml_mapping and the schema-validation test are for.
+
+    The file name is not decorative: Symfony configures SimplifiedXmlDriver,
+    which strips the configured prefix from the class name. App\Identity\Domain\
+    Model\User under prefix App\Identity\Domain\Model leaves User, so this file
+    must be User.orm.xml. Name it after the full class and the mapping is
+    simply never found.
+-->
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping
+                                      https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+
+    <entity name="App\Identity\Domain\Model\User" table="identity_users" repository-class="App\Identity\Infrastructure\Persistence\Doctrine\DoctrineUserRepository">
+
+        <!-- Assigned, never generated: the aggregate owns its identity and has
+             one before it ever meets a database. -->
+        <id name="id" type="identity_user_id" column="id">
+            <generator strategy="NONE"/>
+        </id>
+
+        <field name="email" type="identity_email" column="email" nullable="false"/>
+        <field name="passwordHash" type="identity_hashed_password" column="password_hash" nullable="false"/>
+        <field name="role" type="string" column="role" length="16" nullable="false" enum-type="App\Identity\Domain\Model\Role"/>
+        <field name="status" type="string" column="status" length="16" nullable="false" enum-type="App\Identity\Domain\Model\UserStatus"/>
+        <field name="registeredAt" type="utc_datetime_immutable" column="registered_at" nullable="false"/>
+
+        <!-- Named rather than left to Doctrine, which would generate
+             UNIQ_FED8EF19E7927C74. A constraint violation in a log is far more
+             useful when its name says which rule was broken. -->
+        <unique-constraints>
+            <unique-constraint name="uniq_identity_users_email" columns="email"/>
+        </unique-constraints>
+
+        <indexes>
+            <index name="idx_identity_users_status" columns="status"/>
+        </indexes>
+
+    </entity>
+
+</doctrine-mapping>

@@ -23,6 +23,27 @@ parameters:
         - type: directory
           value: src/Shared/Contract/.*
 
+    # Not our code, but the line that matters most. "The domain knows no
+    # framework" has to mean something checkable, or it degrades into a habit
+    # people keep until the first inconvenient Tuesday.
+    #
+    # Uid and Clock are deliberately excluded. The rule is about coupling to a
+    # framework's lifecycle, container and conventions — not about banning a
+    # vendor's name from an import. symfony/uid is a value-object library in the
+    # same sense brick/money is, and symfony/clock implements a PSR interface.
+    # Forbidding those while allowing brick/money would be following the letter
+    # of the rule against its purpose.
+    - name: Framework
+      collectors:
+        - type: classLike
+          value: ^Symfony\\(?!Component\\(Uid|Clock)\\).*
+        - type: classLike
+          value: ^Doctrine\\.*
+        - type: classLike
+          value: ^Lexik\\.*
+        - type: classLike
+          value: ^Baldinof\\.*
+
   ruleset:
     Domain:
       - Contract
@@ -33,4 +54,6 @@ parameters:
       - Application
       - Domain
       - Contract
+      - Framework
     Contract: ~
+    Framework: ~

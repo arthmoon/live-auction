@@ -6,6 +6,4 @@ namespace App\Identity\Domain\Model;
 
 use App\Shared\Domain\Identity\AggregateId;
 
-final readonly class UserId extends AggregateId
-{
-}
+final readonly class UserId extends AggregateId {}
