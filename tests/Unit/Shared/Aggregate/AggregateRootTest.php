@@ -15,8 +15,9 @@ final readonly class SomethingHappened extends AbstractDomainEvent
     public function __construct(
         private string $aggregateId,
         DateTimeImmutable $occurredAt,
+        ?string $eventId = null,
     ) {
-        parent::__construct($occurredAt);
+        parent::__construct($occurredAt, $eventId);
     }
 
     public static function eventName(): string
@@ -88,6 +89,38 @@ final class AggregateRootTest extends TestCase
             $at->format(DATE_RFC3339_EXTENDED),
             $event->occurredAt()->format(DATE_RFC3339_EXTENDED),
         );
+    }
+
+    /**
+     * The eventId argument exists so an event can be rebuilt from the
+     * domain_events journal carrying the id it was first written with. Lose it
+     * on the way back and every consumer's dedupe key changes, which turns
+     * at-least-once delivery into at-least-twice processing.
+     *
+     * Infection found this untested: swapping the operands of the ?? in
+     * AbstractDomainEvent left every test passing.
+     */
+    public function testAnExplicitEventIdSurvivesReconstruction(): void
+    {
+        $original = new SomethingHappened('agg-1', new DateTimeImmutable('2026-09-12T10:00:00+00:00'));
+
+        $rebuilt = new SomethingHappened(
+            $original->aggregateId(),
+            $original->occurredAt(),
+            $original->eventId(),
+        );
+
+        self::assertSame($original->eventId(), $rebuilt->eventId());
+    }
+
+    public function testEventsWithoutAnExplicitIdGetTheirOwn(): void
+    {
+        $at = new DateTimeImmutable('2026-09-12T10:00:00+00:00');
+
+        $first = new SomethingHappened('agg-1', $at);
+        $second = new SomethingHappened('agg-1', $at);
+
+        self::assertNotSame($first->eventId(), $second->eventId());
     }
 
     public function testEventsHaveStableNamesAndUniqueIds(): void

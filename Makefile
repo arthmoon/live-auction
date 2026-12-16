@@ -2,11 +2,14 @@
 SHELL := /bin/bash
 
 DC   := docker compose
-# Commands that need the database and friends run inside the live container.
-EXEC := $(DC) exec -T app
-# Static analysis needs nothing but the code, so it gets a throwaway container
-# and works even when the stack is down.
+# Static analysis needs nothing but the code: a throwaway container, no services,
+# works with the stack down.
 RUN  := $(DC) run --rm --no-deps -T app
+# Needs Postgres and friends, but not a running app container — `run` starts the
+# dependencies itself. This is the default for anything that touches data.
+RUND := $(DC) run --rm -T app
+# Needs the app container actually serving HTTP. Only the worker test does.
+EXEC := $(DC) exec -T app
 
 ## —— Setup ——————————————————————————————————————————————————————————
 
@@ -59,7 +62,7 @@ serve-prod: ## Run the production RoadRunner config — a real worker pool, supe
 
 .PHONY: worker
 worker: ## Consume the async transport
-	$(EXEC) php bin/console messenger:consume async -vv --time-limit=3600 --memory-limit=256M
+	$(RUND) php bin/console messenger:consume async -vv --time-limit=3600 --memory-limit=256M
 
 .PHONY: workers
 workers: ## What the RoadRunner pool is doing right now
@@ -69,23 +72,23 @@ workers: ## What the RoadRunner pool is doing right now
 
 .PHONY: console
 console: ## Run a Symfony command: make console c="debug:router"
-	$(EXEC) php bin/console $(c)
+	$(RUND) php bin/console $(c)
 
 .PHONY: composer
 composer: ## Run composer: make composer c="require foo/bar"
-	$(EXEC) composer $(c)
+	$(RUND) composer $(c)
 
 ## —— Database ———————————————————————————————————————————————————————
 
 .PHONY: db
 db: ## Run migrations and create transport tables, on dev and test databases
 	@if ls migrations/Version*.php >/dev/null 2>&1; then \
-		$(EXEC) php bin/console doctrine:migrations:migrate --no-interaction --allow-no-migration; \
-		$(EXEC) php bin/console doctrine:migrations:migrate --no-interaction --allow-no-migration --env=test; \
+		$(RUND) php bin/console doctrine:migrations:migrate --no-interaction --allow-no-migration; \
+		$(RUND) php bin/console doctrine:migrations:migrate --no-interaction --allow-no-migration --env=test; \
 	else \
 		echo "no migrations yet — the first one arrives with the Auction context"; \
 	fi
-	$(EXEC) php bin/console messenger:setup-transports
+	$(RUND) php bin/console messenger:setup-transports
 
 .PHONY: psql
 psql: ## Open a psql shell
@@ -94,7 +97,7 @@ psql: ## Open a psql shell
 ## —— Quality ————————————————————————————————————————————————————————
 
 .PHONY: qa
-qa: cs stan deptrac test ## Everything CI runs, locally
+qa: cs stan deptrac rector test ## Everything CI runs, locally — same steps, same order
 
 .PHONY: stan
 stan: ## Static analysis (PHPStan level 10 + custom domain rules)
@@ -123,7 +126,7 @@ rector-fix: ## Apply automated refactorings
 
 .PHONY: test
 test: ## Run all tests
-	$(EXEC) vendor/bin/phpunit
+	$(RUND) vendor/bin/phpunit
 
 .PHONY: test-unit
 test-unit: ## Domain tests only — no container, no I/O, must stay fast
@@ -131,10 +134,11 @@ test-unit: ## Domain tests only — no container, no I/O, must stay fast
 
 .PHONY: test-integration
 test-integration: ## Integration tests (needs the stack up)
-	$(EXEC) vendor/bin/phpunit --testsuite=Integration
+	$(RUND) vendor/bin/phpunit --testsuite=Integration
 
 .PHONY: test-worker
-test-worker: ## Hammer one RoadRunner worker and assert it does not leak
+test-worker: ## Hammer one RoadRunner worker and assert it does not leak (needs `make up`)
+	@$(DC) ps --services --filter status=running | grep -qx app || { echo "the app container must be serving HTTP for this test — run 'make up' first"; exit 1; }
 	$(EXEC) env RR_BASE_URL=http://127.0.0.1:8080 vendor/bin/phpunit --testsuite=Integration --group=roadrunner
 
 .PHONY: infection
