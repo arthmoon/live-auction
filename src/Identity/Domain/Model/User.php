@@ -1,0 +1,104 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Identity\Domain\Model;
+
+use App\Identity\Domain\Event\UserRegistered;
+use App\Shared\Domain\Aggregate\AggregateRoot;
+use DateTimeImmutable;
+use DomainException;
+
+/**
+ * A person who can sign in.
+ *
+ * Plain PHP: no Doctrine attribute, no Symfony interface, no container. The
+ * mapping lives in XML next to the repository, and the security layer wraps
+ * this in its own adapter rather than making it implement UserInterface —
+ * otherwise "what a user is to our business" and "what a user is to the
+ * firewall" become the same class, and the firewall wins every disagreement.
+ */
+final class User extends AggregateRoot
+{
+    private function __construct(
+        private UserId $id,
+        private Email $email,
+        private HashedPassword $passwordHash,
+        private Role $role,
+        private UserStatus $status,
+        private DateTimeImmutable $registeredAt,
+    ) {
+    }
+
+    public static function register(
+        UserId $id,
+        Email $email,
+        HashedPassword $passwordHash,
+        Role $role,
+        DateTimeImmutable $at,
+    ): self {
+        $user = new self($id, $email, $passwordHash, $role, UserStatus::Pending, $at);
+
+        $user->recordThat(new UserRegistered($id->value, $email->value, $role->value, $at));
+
+        return $user;
+    }
+
+    public function id(): UserId
+    {
+        return $this->id;
+    }
+
+    public function email(): Email
+    {
+        return $this->email;
+    }
+
+    public function passwordHash(): HashedPassword
+    {
+        return $this->passwordHash;
+    }
+
+    public function role(): Role
+    {
+        return $this->role;
+    }
+
+    public function status(): UserStatus
+    {
+        return $this->status;
+    }
+
+    public function registeredAt(): DateTimeImmutable
+    {
+        return $this->registeredAt;
+    }
+
+    /**
+     * Rehashing happens when the hasher's cost parameters move on. The domain
+     * does not decide when that is — it only accepts the new hash.
+     */
+    public function replacePasswordHash(HashedPassword $hash): void
+    {
+        $this->passwordHash = $hash;
+    }
+
+    public function confirmEmail(): void
+    {
+        if (UserStatus::Suspended === $this->status) {
+            throw new DomainException('A suspended account cannot be activated by confirming its email.');
+        }
+
+        $this->status = UserStatus::Active;
+    }
+
+    public function suspend(): void
+    {
+        $this->status = UserStatus::Suspended;
+    }
+
+    public function canBid(): bool
+    {
+        return $this->status->canBid();
+    }
+}
