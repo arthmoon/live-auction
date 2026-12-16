@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace App\Tools\PhpStan\Rule;
 
 use PhpParser\Node;
+use PhpParser\Node\Expr\Variable;
+use PhpParser\Node\Identifier;
 use PhpParser\Node\Stmt\ClassMethod;
 use PHPStan\Analyser\Scope;
+use PHPStan\Rules\IdentifierRuleError;
 use PHPStan\Rules\Rule;
 use PHPStan\Rules\RuleErrorBuilder;
 
@@ -29,14 +32,14 @@ final class NoFloatMoneyRule implements Rule
     }
 
     /**
-     * @return list<\PHPStan\Rules\IdentifierRuleError>
+     * @return list<IdentifierRuleError>
      */
     public function processNode(Node $node, Scope $scope): array
     {
         $errors = [];
 
         foreach ($node->getParams() as $param) {
-            if (!$param->var instanceof Node\Expr\Variable || !\is_string($param->var->name)) {
+            if (!$param->var instanceof Variable || !\is_string($param->var->name)) {
                 continue;
             }
 
@@ -62,6 +65,6 @@ final class NoFloatMoneyRule implements Rule
 
     private function typeName(Node $type): ?string
     {
-        return $type instanceof Node\Identifier ? $type->toLowerString() : null;
+        return $type instanceof Identifier ? $type->toLowerString() : null;
     }
 }
