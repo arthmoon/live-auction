@@ -17,7 +17,15 @@ use Stringable;
  */
 final readonly class Email implements Stringable
 {
-    public const int MAX_LENGTH = 320;
+    /**
+     * 254, not the 320 of RFC 5321's full address grammar: 254 is the limit on
+     * a path in a real SMTP transaction, and it is what PHP's validator
+     * enforces. Setting this to 320 made the guard unreachable — anything
+     * between 255 and 320 was rejected further down as "not a valid email
+     * address", which is true but says nothing useful, and no valid address of
+     * 320 characters exists to test the boundary with.
+     */
+    public const int MAX_LENGTH = 254;
 
     /**
      * @param non-empty-string $value

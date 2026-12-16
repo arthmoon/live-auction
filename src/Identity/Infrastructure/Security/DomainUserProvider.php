@@ -7,7 +7,6 @@ namespace App\Identity\Infrastructure\Security;
 use App\Identity\Domain\Model\Email;
 use App\Identity\Domain\Model\HashedPassword;
 use App\Identity\Domain\Model\User;
-use App\Identity\Domain\Model\UserStatus;
 use App\Identity\Domain\Repository\UserRepository;
 use InvalidArgumentException;
 use Symfony\Component\Security\Core\Exception\UnsupportedUserException;
@@ -42,10 +41,12 @@ final readonly class DomainUserProvider implements UserProviderInterface, Passwo
         $user = $this->users->findByEmail($email)
             ?? throw new UserNotFoundException();
 
-        // Suspension is enforced at the gate, not at the point of use. A
-        // suspended account that can still obtain a token is a suspended
-        // account that can still act for the token's lifetime.
-        if (UserStatus::Suspended === $user->status()) {
+        // Suspension is enforced at the gate, not at the point of use: an
+        // account that can still obtain a token can still act for the token's
+        // lifetime. The rule itself belongs to the domain — asking the status
+        // whether it may authenticate keeps it in one place, where it can be
+        // changed without hunting through infrastructure for comparisons.
+        if (!$user->status()->canAuthenticate()) {
             throw new UserNotFoundException();
         }
 

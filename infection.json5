@@ -6,15 +6,38 @@
     directories: ["src/*/Domain"]
   },
   mutators: {
-    "@default": true
+    "@default": true,
+
+    // Turning a public method protected tells us nothing here. Every class in
+    // the domain is final and its API is deliberate; a test that fails because
+    // a getter became protected is testing the keyword, not the behaviour.
+    PublicVisibility: false,
+
+    MBString: {
+      // Genuine false positives. Replacing mb_strtolower with strtolower, or
+      // mb_strlen with strlen, only behaves differently for multi-byte input,
+      // and FILTER_VALIDATE_EMAIL rejects every such address before the
+      // difference can be observed. No test can kill these mutants, because no
+      // input distinguishes them.
+      //
+      // The mb_ calls stay: they are correct, and they stop being merely
+      // defensive the day this accepts internationalised addresses.
+      ignore: [
+        "App\\Identity\\Domain\\Model\\Email::fromString"
+      ]
+    }
   },
+
   testFramework: "phpunit",
   testFrameworkOptions: "--testsuite=Unit",
   logs: {
     text: "var/infection.log",
     stryker: { badge: "main" }
   },
-  minMsi: 85,
-  minCoveredMsi: 90,
+  // Raised from 85/90 once the suite reached 96/100. A threshold left below
+  // what the code already achieves is not a floor, it is permission to slip
+  // back to it without anyone noticing.
+  minMsi: 95,
+  minCoveredMsi: 100,
   timeout: 10
 }
