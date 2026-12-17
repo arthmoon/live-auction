@@ -27,7 +27,10 @@ security:
                 check_path: identity_login
                 username_path: email
                 password_path: password
-                success_handler: lexik_jwt_authentication.handler.authentication_success
+                # Ours, not lexik's. A correct password gets here and leaves
+                # with a token only if nothing else stands in the way; it
+                # delegates to lexik's handler when nothing does.
+                success_handler: App\Identity\Infrastructure\Security\TwoFactorAwareSuccessHandler
                 failure_handler: lexik_jwt_authentication.handler.authentication_failure
 
         api:
@@ -40,6 +43,8 @@ security:
     access_control:
         - { path: ^/api/register$, roles: PUBLIC_ACCESS }
         - { path: ^/api/login$, roles: PUBLIC_ACCESS }
+        # The second half of a sign-in, open for the same reason as the first.
+        - { path: ^/api/login/2fa$, roles: PUBLIC_ACCESS }
         # Followed by someone who, by definition, cannot sign in yet.
         - { path: ^/api/verification/confirm$, roles: PUBLIC_ACCESS }
         # Same for both halves of a password reset: whoever needs them is

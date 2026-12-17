@@ -7,6 +7,7 @@ namespace App\Identity\Infrastructure\Http;
 use App\Identity\Application\Command\BeginTwoFactorEnrolment;
 use App\Identity\Application\Command\ConfirmTwoFactorEnrolment;
 use App\Identity\Application\Command\DisableTwoFactor;
+use App\Identity\Application\Command\RegenerateRecoveryCodes;
 use App\Identity\Application\Port\NewTotpSecret;
 use App\Identity\Domain\Exception\TwoFactorFailed;
 use App\Identity\Domain\Exception\TwoFactorFailure;
@@ -81,18 +82,30 @@ final class TwoFactorController
             throw new LogicException('ConfirmTwoFactorEnrolment must return the recovery codes.');
         }
 
-        $values = [];
-        foreach ($codes as $code) {
-            if (!$code instanceof RecoveryCode) {
-                throw new LogicException('ConfirmTwoFactorEnrolment must return RecoveryCode objects.');
-            }
-
-            $values[] = $code->value;
-        }
-
         // Shown once. There is no endpoint that lists them again, because a
         // list anyone with a live session can read is not a second factor.
-        return new JsonResponse(['recoveryCodes' => $values], Response::HTTP_CREATED);
+        return new JsonResponse(['recoveryCodes' => $this->values($codes)], Response::HTTP_CREATED);
+    }
+
+    /**
+     * A new list, shown once like the first one. Costs a code, because handing
+     * ten fresh keys to whoever is holding a stolen session is the same thing
+     * as handing over the account.
+     */
+    #[Route('/api/2fa/recovery-codes', name: 'identity_2fa_recovery_codes', methods: ['POST'])]
+    public function recoveryCodes(#[CurrentUser] SecurityUser $user, Request $request): JsonResponse
+    {
+        try {
+            $codes = $this->handle(new RegenerateRecoveryCodes($user->userId, $this->code($request)));
+        } catch (HandlerFailedException $e) {
+            return $this->translate($e);
+        }
+
+        if (!\is_array($codes)) {
+            throw new LogicException('RegenerateRecoveryCodes must return the recovery codes.');
+        }
+
+        return new JsonResponse(['recoveryCodes' => $this->values($codes)], Response::HTTP_CREATED);
     }
 
     #[Route('/api/2fa', name: 'identity_2fa_disable', methods: ['DELETE'])]
@@ -105,6 +118,25 @@ final class TwoFactorController
         }
 
         return new JsonResponse(null, Response::HTTP_NO_CONTENT);
+    }
+
+    /**
+     * @param array<mixed> $codes
+     *
+     * @return list<string>
+     */
+    private function values(array $codes): array
+    {
+        $values = [];
+        foreach ($codes as $code) {
+            if (!$code instanceof RecoveryCode) {
+                throw new LogicException('A handler that returns recovery codes must return RecoveryCode objects.');
+            }
+
+            $values[] = $code->value;
+        }
+
+        return $values;
     }
 
     private function code(Request $request): string
