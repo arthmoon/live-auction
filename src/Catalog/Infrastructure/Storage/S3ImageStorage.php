@@ -8,6 +8,10 @@ use App\Catalog\Application\Port\ImageStorage;
 use App\Catalog\Application\Port\UploadTicket;
 use App\Catalog\Domain\Model\ImageType;
 use App\Catalog\Domain\Model\ObjectKey;
+use App\Catalog\Domain\Model\ProbedImage;
+use AsyncAws\Core\Exception\Http\HttpException;
+use AsyncAws\S3\Input\DeleteObjectRequest;
+use AsyncAws\S3\Input\GetObjectRequest;
 use AsyncAws\S3\Input\PutObjectRequest;
 use AsyncAws\S3\S3Client;
 use DateInterval;
@@ -23,13 +27,15 @@ use Psr\Clock\ClockInterface;
  * rewritten to localhost is a URL the store rejects with 403. Signing needs no
  * network, so it can be done against a host this container never talks to.
  *
- * The validator that reads the object back is the one that needs the internal
- * endpoint, and it gets its own client.
+ * The second client is the one that reads the object back: that one does need
+ * to reach the store, so it is configured with the endpoint this container can
+ * actually resolve.
  */
 final readonly class S3ImageStorage implements ImageStorage
 {
     public function __construct(
         private S3Client $publicClient,
+        private S3Client $internalClient,
         private ClockInterface $clock,
         private string $bucket,
         private string $publicEndpoint,
@@ -55,6 +61,47 @@ final readonly class S3ImageStorage implements ImageStorage
             $expiresAt,
             $maxBytes,
         );
+    }
+
+    public function probe(ObjectKey $key): ?ProbedImage
+    {
+        try {
+            $object = $this->internalClient->getObject(new GetObjectRequest([
+                'Bucket' => $this->bucket,
+                'Key' => $key->value,
+            ]));
+
+            $bytes = $object->getBody()->getContentAsString();
+        } catch (HttpException) {
+            // Absent, or gone before we looked. Either way there is nothing to
+            // judge, and the aggregate has a verdict for that.
+            return null;
+        }
+
+        // getimagesizefromstring reads the header, not the pixels, so a file
+        // that merely begins like a JPEG is caught here rather than by a
+        // browser later. It returns false for anything it cannot parse —
+        // which is the answer we want, as a type of null.
+        $size = @getimagesizefromstring($bytes);
+
+        if (false === $size) {
+            return new ProbedImage(\strlen($bytes), null, 0, 0);
+        }
+
+        return new ProbedImage(
+            \strlen($bytes),
+            ImageType::tryFrom($size['mime']),
+            $size[0],
+            $size[1],
+        );
+    }
+
+    public function delete(ObjectKey $key): void
+    {
+        $this->internalClient->deleteObject(new DeleteObjectRequest([
+            'Bucket' => $this->bucket,
+            'Key' => $key->value,
+        ]));
     }
 
     public function publicUrl(ObjectKey $key): string

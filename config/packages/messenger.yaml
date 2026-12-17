@@ -17,6 +17,12 @@ framework:
             failed:
                 dsn: '%env(MESSENGER_FAILURE_TRANSPORT_DSN)%'
 
+        routing:
+            # Opening a ten-megabyte file is not something a browser waits
+            # for. Everything else stays synchronous: a command that answers
+            # the request is a command whose failure the caller should see.
+            App\Catalog\Application\Command\ValidateLotImage: async
+
         buses:
             command.bus:
                 default_middleware:

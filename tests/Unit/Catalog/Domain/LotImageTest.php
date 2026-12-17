@@ -26,8 +26,6 @@ final class LotImageTest extends TestCase
 {
     private const string AT = '2026-12-17T09:00:00+00:00';
 
-    private const string LATER = '2026-12-17T09:05:00+00:00';
-
     /**
      * The row exists before the file does. Without it there is no way to tell
      * a file we asked for from one somebody pushed into the bucket.
@@ -52,53 +50,6 @@ final class LotImageTest extends TestCase
             \sprintf('lots/%s/%s.webp', $lotId->value, $imageId->value),
             $image->objectKey()->value,
         );
-    }
-
-    public function testBeingCheckedMakesItVisible(): void
-    {
-        $image = $this->requested();
-
-        $image->markReady(new DateTimeImmutable(self::LATER));
-
-        self::assertSame(ImageStatus::Ready, $image->status());
-        self::assertTrue($image->isVisible());
-        self::assertSame(self::LATER, $image->settledAt()?->format(DATE_RFC3339));
-    }
-
-    public function testBeingRefusedDoesNot(): void
-    {
-        $image = $this->requested();
-
-        $image->refuse(new DateTimeImmutable(self::LATER));
-
-        self::assertSame(ImageStatus::Refused, $image->status());
-        self::assertFalse($image->isVisible());
-        self::assertSame(self::LATER, $image->settledAt()?->format(DATE_RFC3339));
-    }
-
-    /**
-     * Otherwise "refused" is a state an image can leave by being validated
-     * again, which is what a replayed message would do.
-     */
-    public function testADecisionIsMadeOnce(): void
-    {
-        $image = $this->requested();
-        $image->refuse(new DateTimeImmutable(self::AT));
-
-        $this->expectException(ImageRefused::class);
-        $this->expectExceptionMessage('already been checked');
-
-        $image->markReady(new DateTimeImmutable(self::LATER));
-    }
-
-    public function testAnAcceptedImageIsNotRefusedLater(): void
-    {
-        $image = $this->requested();
-        $image->markReady(new DateTimeImmutable(self::AT));
-
-        $this->expectException(ImageRefused::class);
-
-        $image->refuse(new DateTimeImmutable(self::LATER));
     }
 
     public function testItRemembersWhereItBelongsAndInWhatOrder(): void

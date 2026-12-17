@@ -26,6 +26,13 @@ final class LotImage
     /** Ten mebibytes. A photograph, not a scan of a painting. */
     public const int MAX_BYTES = 10 * 1024 * 1024;
 
+    /**
+     * Six hundred pixels on the short side. Below that a bidder cannot see the
+     * thing they are being asked to pay for, and a catalogue of thumbnails is
+     * a catalogue nobody trusts.
+     */
+    public const int MIN_SIDE = 600;
+
     private function __construct(
         private readonly LotImageId $id,
         private readonly LotId $lotId,
@@ -35,6 +42,7 @@ final class LotImage
         private readonly int $position,
         private readonly DateTimeImmutable $requestedAt,
         private ?DateTimeImmutable $settledAt,
+        private ?ImageRefusal $refusal,
     ) {}
 
     public static function requested(
@@ -53,23 +61,74 @@ final class LotImage
             $position,
             $at,
             null,
+            null,
         );
     }
 
     /**
+     * Decides on what the bucket actually holds.
+     *
+     * Infrastructure brings the facts — reading an image header needs a
+     * library — and the decision is made here, because what counts as an
+     * acceptable photograph is a rule about the catalogue, not about GD.
+     *
+     * Null means nothing was uploaded before anyone looked.
+     *
      * @throws ImageRefused
      */
-    public function markReady(DateTimeImmutable $at): void
+    public function check(?ProbedImage $probed, DateTimeImmutable $at): void
     {
-        $this->settle(ImageStatus::Ready, $at);
+        $refusal = $this->verdict($probed);
+
+        $refusal instanceof ImageRefusal
+            ? $this->refuse($refusal, $at)
+            : $this->settle(ImageStatus::Ready, $at);
     }
 
     /**
      * @throws ImageRefused
      */
-    public function refuse(DateTimeImmutable $at): void
+    private function refuse(ImageRefusal $refusal, DateTimeImmutable $at): void
     {
         $this->settle(ImageStatus::Refused, $at);
+
+        $this->refusal = $refusal;
+    }
+
+    public function refusal(): ?ImageRefusal
+    {
+        return $this->refusal;
+    }
+
+    private function verdict(?ProbedImage $probed): ?ImageRefusal
+    {
+        if (!$probed instanceof ProbedImage) {
+            return ImageRefusal::Missing;
+        }
+
+        // Size before decoding: a file too large to accept is refused without
+        // asking a decoder to parse it, which is also the one check that costs
+        // nothing to run first.
+        if ($probed->bytes > self::MAX_BYTES) {
+            return ImageRefusal::TooLarge;
+        }
+
+        if (!$probed->type instanceof ImageType) {
+            return ImageRefusal::NotAnImage;
+        }
+
+        // What the upload claimed, against what the bytes are. The store
+        // enforced the Content-Type header; nothing until now opened the file
+        // to see whether that header was true.
+        if ($probed->type !== $this->type) {
+            return ImageRefusal::TypeMismatch;
+        }
+
+        if ($probed->width < self::MIN_SIDE || $probed->height < self::MIN_SIDE) {
+            return ImageRefusal::TooSmall;
+        }
+
+        return null;
     }
 
     public function isVisible(): bool

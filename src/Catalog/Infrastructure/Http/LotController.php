@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Catalog\Infrastructure\Http;
 
 use App\Catalog\Application\Command\ApproveLot;
+use App\Catalog\Application\Command\ConfirmImageUpload;
 use App\Catalog\Application\Command\DraftLot;
 use App\Catalog\Application\Command\ImageUpload;
 use App\Catalog\Application\Command\RejectLot;
@@ -183,6 +184,26 @@ final readonly class LotController
                 'expiresAt' => $upload->ticket->expiresAt->format(DATE_RFC3339),
             ],
         ], Response::HTTP_CREATED);
+    }
+
+    /**
+     * The browser says the upload finished. Nothing here opens the file — a
+     * worker does that, off the request, because a seller should not wait for
+     * ten megabytes to be decoded and because what the browser says is a claim
+     * either way.
+     */
+    #[Route('/api/catalog/lots/{id}/images/{imageId}/confirmation', name: 'catalog_confirm_image_upload', methods: ['POST'])]
+    #[IsGranted('ROLE_SELLER')]
+    public function confirmImageUpload(string $id, string $imageId, #[CurrentUser] AuthenticatedUser $user): JsonResponse
+    {
+        try {
+            $this->dispatch(new ConfirmImageUpload($id, $imageId, $user->id()));
+        } catch (HandlerFailedException $e) {
+            return $this->translate($e);
+        }
+
+        // Accepted, not OK: whether the photograph is shown is decided later.
+        return new JsonResponse(null, Response::HTTP_ACCEPTED);
     }
 
     #[Route('/api/catalog/lots/mine', name: 'catalog_my_lots', methods: ['GET'])]

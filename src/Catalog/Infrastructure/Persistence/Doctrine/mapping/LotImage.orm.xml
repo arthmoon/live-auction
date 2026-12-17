@@ -26,6 +26,7 @@
 
         <field name="requestedAt" type="utc_datetime_immutable" column="requested_at" nullable="false"/>
         <field name="settledAt" type="utc_datetime_immutable" column="settled_at" nullable="true"/>
+        <field name="refusal" type="string" length="16" column="refusal" nullable="true" enum-type="App\Catalog\Domain\Model\ImageRefusal"/>
 
         <unique-constraints>
             <unique-constraint name="uniq_catalog_lot_images_key" columns="object_key"/>

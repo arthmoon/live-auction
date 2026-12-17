@@ -48,10 +48,18 @@ services:
     App\Catalog\Domain\Repository\LotRepository: '@App\Catalog\Infrastructure\Persistence\Doctrine\DoctrineLotRepository'
     App\Catalog\Domain\Repository\LotImageRepository: '@App\Catalog\Infrastructure\Persistence\Doctrine\DoctrineLotImageRepository'
     App\Catalog\Application\Port\ImageStorage: '@App\Catalog\Infrastructure\Storage\S3ImageStorage'
+    App\Shared\Application\Port\CommandBus: '@App\Shared\Infrastructure\Bus\MessengerCommandBus'
 
     # Both mailers need the same two scalars: where the frontend lives and who
     # the mail comes from. Named here rather than bound globally, so adding a
     # service that happens to take a $sender does not silently inherit ours.
+    # The default bus, named rather than inferred: autowiring
+    # MessageBusInterface would pick whichever bus happens to be default, and
+    # which bus this is should be readable here.
+    App\Shared\Infrastructure\Bus\MessengerCommandBus:
+        arguments:
+            $commandBus: '@command.bus'
+
     App\Identity\Infrastructure\Mailer\SymfonyVerificationMailer:
         arguments:
             $frontendUrl: '%env(string:APP_FRONTEND_URL)%'
@@ -85,9 +93,22 @@ services:
                 accessKeySecret: '%env(string:S3_SECRET)%'
                 pathStyleEndpoint: true
 
+    # The one that actually talks to the store, over the network this
+    # container is on.
+    catalog.s3.internal:
+        class: AsyncAws\S3\S3Client
+        arguments:
+            $configuration:
+                endpoint: '%env(string:S3_ENDPOINT)%'
+                region: '%env(string:S3_REGION)%'
+                accessKeyId: '%env(string:S3_KEY)%'
+                accessKeySecret: '%env(string:S3_SECRET)%'
+                pathStyleEndpoint: true
+
     App\Catalog\Infrastructure\Storage\S3ImageStorage:
         arguments:
             $publicClient: '@catalog.s3.public'
+            $internalClient: '@catalog.s3.internal'
             $bucket: '%env(string:S3_BUCKET)%'
             $publicEndpoint: '%env(string:S3_PUBLIC_ENDPOINT)%'
             $uploadTtl: '%env(string:S3_UPLOAD_TTL)%'
