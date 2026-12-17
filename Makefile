@@ -139,6 +139,12 @@ cs: ## Check code style
 cs-fix: ## Fix code style
 	$(RUN) vendor/bin/php-cs-fixer fix
 
+# Everything the tools can repair without a decision from anyone. Run this
+# before qa: a round trip spent on an unused import is a round trip wasted,
+# and qa deliberately runs the *checking* forms so that it still mirrors CI.
+.PHONY: fix
+fix: cs-fix rector-fix ## Apply every automatic fix (style, then Rector)
+
 .PHONY: rector
 rector: ## Preview automated refactorings
 	$(RUN) vendor/bin/rector process --dry-run
