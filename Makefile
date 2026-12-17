@@ -96,6 +96,16 @@ db: ## Run migrations and create transport tables, on dev and test databases
 migration: ## Generate a migration from the gap between the mapping and the database
 	$(RUND) php bin/console doctrine:migrations:diff --no-interaction
 
+# Three times now a local database has drifted from the migrations while CI
+# started clean, so there is a cheap way back to the runner's conditions.
+# `fresh` also rebuilds the images without cache, which is minutes for a
+# problem that is seconds.
+.PHONY: db-reset
+db-reset: ## Drop both databases and build them again from the migrations
+	$(RUND) php bin/console doctrine:schema:drop --full-database --force
+	$(RUND) php bin/console doctrine:schema:drop --full-database --force --env=test
+	$(MAKE) db
+
 .PHONY: db-validate
 db-validate: ## Assert the database matches the mapping — no silent schema drift
 	$(RUND) php bin/console doctrine:schema:validate
