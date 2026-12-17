@@ -27,6 +27,8 @@ doctrine:
             identity_user_id: App\Identity\Infrastructure\Persistence\Doctrine\Type\UserIdType
             identity_email: App\Identity\Infrastructure\Persistence\Doctrine\Type\EmailType
             identity_hashed_password: App\Identity\Infrastructure\Persistence\Doctrine\Type\HashedPasswordType
+            identity_email_verification_id: App\Identity\Infrastructure\Persistence\Doctrine\Type\EmailVerificationIdType
+            identity_token_hash: App\Identity\Infrastructure\Persistence\Doctrine\Type\TokenHashType
 
     orm:
         auto_generate_proxy_classes: '%kernel.debug%'

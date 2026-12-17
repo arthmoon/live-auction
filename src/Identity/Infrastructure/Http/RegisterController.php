@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Identity\Infrastructure\Http;
 
 use App\Identity\Application\Command\RegisterUser;
+use App\Identity\Application\Command\RequestEmailVerification;
 use App\Identity\Domain\Exception\EmailAlreadyRegistered;
 use App\Identity\Domain\Model\UserId;
 use InvalidArgumentException;
@@ -63,6 +64,17 @@ final class RegisterController
         if (!$userId instanceof UserId) {
             throw new LogicException('RegisterUser must be handled by exactly one handler returning a UserId.');
         }
+
+        // Two commands, composed here rather than chained inside the first.
+        // Registration and "prove you can read that address" are separate
+        // decisions, and the second is repeatable on its own — which is what
+        // /api/verification/resend exists for.
+        //
+        // They are not in one transaction. If this throws, the account exists
+        // unverified with no link, and the user recovers by asking for another.
+        // Week 6 moves this behind the outbox, where the two become one commit
+        // and the sending happens after it.
+        $this->handle(new RequestEmailVerification($userId->value));
 
         return new JsonResponse(['id' => $userId->value], Response::HTTP_CREATED);
     }

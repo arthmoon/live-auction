@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Identity\Domain\Model;
 
+use App\Identity\Domain\Event\EmailVerified;
 use App\Identity\Domain\Event\UserRegistered;
 use App\Shared\Domain\Aggregate\AggregateRoot;
 use DateTimeImmutable;
@@ -82,13 +83,22 @@ final class User extends AggregateRoot
         $this->passwordHash = $hash;
     }
 
-    public function confirmEmail(): void
+    public function confirmEmail(DateTimeImmutable $at): void
     {
         if (UserStatus::Suspended === $this->status) {
             throw new DomainException('A suspended account cannot be activated by confirming its email.');
         }
 
+        // Idempotent on purpose: a link clicked twice, or followed by a mail
+        // client's prefetcher before the person sees it, must not look like a
+        // second activation to anything downstream.
+        if (UserStatus::Active === $this->status) {
+            return;
+        }
+
         $this->status = UserStatus::Active;
+
+        $this->recordThat(new EmailVerified($this->id->value, $this->email->value, $at));
     }
 
     public function suspend(): void

@@ -28,3 +28,10 @@ services:
     # needs and infrastructure answered.
     App\Identity\Domain\Repository\UserRepository: '@App\Identity\Infrastructure\Persistence\Doctrine\DoctrineUserRepository'
     App\Identity\Application\Port\PasswordHasher: '@App\Identity\Infrastructure\Security\SymfonyPasswordHasher'
+    App\Identity\Domain\Repository\EmailVerificationRepository: '@App\Identity\Infrastructure\Persistence\Doctrine\DoctrineEmailVerificationRepository'
+    App\Identity\Application\Port\VerificationMailer: '@App\Identity\Infrastructure\Mailer\SymfonyVerificationMailer'
+
+    App\Identity\Infrastructure\Mailer\SymfonyVerificationMailer:
+        arguments:
+            $frontendUrl: '%env(string:APP_FRONTEND_URL)%'
+            $sender: '%env(string:MAILER_SENDER)%'

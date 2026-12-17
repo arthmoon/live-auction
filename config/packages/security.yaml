@@ -40,6 +40,8 @@ security:
     access_control:
         - { path: ^/api/register$, roles: PUBLIC_ACCESS }
         - { path: ^/api/login$, roles: PUBLIC_ACCESS }
+        # Followed by someone who, by definition, cannot sign in yet.
+        - { path: ^/api/verification/confirm$, roles: PUBLIC_ACCESS }
         - { path: ^/api, roles: IS_AUTHENTICATED_FULLY }
 
 when@test:
