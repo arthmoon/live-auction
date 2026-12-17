@@ -26,7 +26,16 @@ jobs:
           coverage: none
           tools: composer:v2
 
-      - uses: ramsey/composer-install@v3
+      # Done by hand rather than through ramsey/composer-install: that action
+      # pins an actions/cache old enough that GitHub now warns about its Node
+      # runtime on every run. Three lines, one less third party, and the
+      # versions are ours to move.
+      - uses: actions/cache@v4
+        with:
+          path: vendor
+          key: composer-${{ hashFiles('composer.lock') }}
+
+      - run: composer install --no-interaction --no-progress --prefer-dist
 
       - name: Code style
         run: vendor/bin/php-cs-fixer check --diff
@@ -74,7 +83,12 @@ jobs:
           coverage: xdebug
           tools: composer:v2
 
-      - uses: ramsey/composer-install@v3
+      - uses: actions/cache@v4
+        with:
+          path: vendor
+          key: composer-${{ hashFiles('composer.lock') }}
+
+      - run: composer install --no-interaction --no-progress --prefer-dist
 
       - name: Domain tests
         run: vendor/bin/phpunit --testsuite=Unit
