@@ -7,8 +7,8 @@ namespace App\Tests\Unit\Identity\Domain;
 use App\Identity\Domain\Exception\VerificationFailed;
 use App\Identity\Domain\Model\EmailVerification;
 use App\Identity\Domain\Model\EmailVerificationId;
+use App\Identity\Domain\Model\OneTimeToken;
 use App\Identity\Domain\Model\UserId;
-use App\Identity\Domain\Model\VerificationToken;
 use DateTimeImmutable;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
@@ -30,7 +30,7 @@ final class EmailVerificationTest extends TestCase
 
     public function testItStoresTheHashAndNotTheToken(): void
     {
-        $token = VerificationToken::generate();
+        $token = OneTimeToken::generate();
 
         $verification = EmailVerification::issue(
             EmailVerificationId::generate(),
@@ -112,7 +112,7 @@ final class EmailVerificationTest extends TestCase
         $userId = UserId::generate();
         $id = EmailVerificationId::generate();
 
-        $verification = EmailVerification::issue($id, $userId, VerificationToken::generate(), new DateTimeImmutable(self::ISSUED));
+        $verification = EmailVerification::issue($id, $userId, OneTimeToken::generate(), new DateTimeImmutable(self::ISSUED));
 
         self::assertTrue($verification->id()->equals($id));
         self::assertTrue($verification->userId()->equals($userId));
@@ -124,7 +124,7 @@ final class EmailVerificationTest extends TestCase
         return EmailVerification::issue(
             EmailVerificationId::generate(),
             UserId::generate(),
-            VerificationToken::generate(),
+            OneTimeToken::generate(),
             new DateTimeImmutable(self::ISSUED),
         );
     }

@@ -7,6 +7,7 @@ namespace App\Identity\Application\Command;
 use App\Identity\Application\Port\PasswordHasher;
 use App\Identity\Domain\Exception\EmailAlreadyRegistered;
 use App\Identity\Domain\Model\Email;
+use App\Identity\Domain\Model\PlainPassword;
 use App\Identity\Domain\Model\Role;
 use App\Identity\Domain\Model\User;
 use App\Identity\Domain\Model\UserId;
@@ -24,6 +25,7 @@ final readonly class RegisterUserHandler
     public function __invoke(RegisterUser $command): UserId
     {
         $email = Email::fromString($command->email);
+        $password = PlainPassword::fromString($command->plainPassword);
 
         // A courtesy check, not the guarantee. Two requests can both pass it;
         // the unique index on the email column is what actually decides, and
@@ -35,7 +37,7 @@ final readonly class RegisterUserHandler
         $user = User::register(
             UserId::generate(),
             $email,
-            $this->hasher->hash($command->plainPassword),
+            $this->hasher->hash($password),
             Role::Bidder,
             $this->clock->now(),
         );

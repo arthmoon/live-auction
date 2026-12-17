@@ -7,9 +7,9 @@ namespace App\Identity\Application\Command;
 use App\Identity\Application\Port\VerificationMailer;
 use App\Identity\Domain\Model\EmailVerification;
 use App\Identity\Domain\Model\EmailVerificationId;
+use App\Identity\Domain\Model\OneTimeToken;
 use App\Identity\Domain\Model\UserId;
 use App\Identity\Domain\Model\UserStatus;
-use App\Identity\Domain\Model\VerificationToken;
 use App\Identity\Domain\Repository\EmailVerificationRepository;
 use App\Identity\Domain\Repository\UserRepository;
 use Psr\Clock\ClockInterface;
@@ -38,7 +38,7 @@ final readonly class RequestEmailVerificationHandler
 
         $this->verifications->consumeOutstandingFor($user->id(), $now);
 
-        $token = VerificationToken::generate();
+        $token = OneTimeToken::generate();
 
         $this->verifications->save(EmailVerification::issue(
             EmailVerificationId::generate(),

@@ -12,7 +12,7 @@ use DateTimeImmutable;
  * A single-use, time-limited proof that whoever clicked the link can read the
  * address the account claims.
  *
- * Holds the token's hash, never the token: see VerificationToken.
+ * Holds the token's hash, never the token: see OneTimeToken.
  */
 final class EmailVerification
 {
@@ -34,7 +34,7 @@ final class EmailVerification
     public static function issue(
         EmailVerificationId $id,
         UserId $userId,
-        VerificationToken $token,
+        OneTimeToken $token,
         DateTimeImmutable $at,
     ): self {
         return new self(

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Identity\Application\Port;
 
 use App\Identity\Domain\Model\HashedPassword;
+use App\Identity\Domain\Model\PlainPassword;
+use SensitiveParameter;
 
 /**
  * Hashing is infrastructure: it has a cost parameter, an algorithm that will be
@@ -12,9 +14,18 @@ use App\Identity\Domain\Model\HashedPassword;
  */
 interface PasswordHasher
 {
-    public function hash(string $plainPassword): HashedPassword;
+    /**
+     * Takes a PlainPassword, so a password that breaks the rules cannot be
+     * hashed and stored by a caller that forgot to check.
+     */
+    public function hash(PlainPassword $plainPassword): HashedPassword;
 
-    public function verify(HashedPassword $hash, string $plainPassword): bool;
+    /**
+     * Takes a bare string, and that asymmetry is deliberate. A candidate at
+     * sign-in only has to match what is stored; holding it to today's rules
+     * would lock out everyone who chose a password under yesterday's.
+     */
+    public function verify(HashedPassword $hash, #[SensitiveParameter] string $plainPassword): bool;
 
     /**
      * True when the stored hash was produced with parameters we no longer use.

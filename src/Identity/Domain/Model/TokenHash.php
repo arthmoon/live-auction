@@ -10,9 +10,9 @@ use Stringable;
 /**
  * What the database holds instead of the token itself.
  *
- * Deterministic on purpose: verification is a lookup by hash, so an unsalted
- * digest is required — a per-row salt would make finding the row impossible
- * without scanning every one of them.
+ * Deterministic on purpose: redeeming a token is a lookup by hash, so an
+ * unsalted digest is required — a per-row salt would make finding the row
+ * impossible without scanning every one of them.
  */
 final readonly class TokenHash implements Stringable
 {
@@ -20,7 +20,7 @@ final readonly class TokenHash implements Stringable
 
     private function __construct(public string $value) {}
 
-    public static function of(VerificationToken $token): self
+    public static function of(OneTimeToken $token): self
     {
         return new self(hash('sha256', $token->value));
     }

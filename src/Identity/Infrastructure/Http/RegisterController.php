@@ -44,17 +44,9 @@ final class RegisterController
         $email = \is_string($payload['email'] ?? null) ? $payload['email'] : '';
         $password = \is_string($payload['password'] ?? null) ? $payload['password'] : '';
 
-        if (mb_strlen($password) < 12) {
-            // Length is the only password rule here. Composition rules push
-            // people towards "Password1!" and buy nothing; length is what
-            // actually costs an attacker.
-            return $this->problem(
-                Response::HTTP_UNPROCESSABLE_ENTITY,
-                'Password too short',
-                'A password must be at least 12 characters long.',
-            );
-        }
-
+        // No length check here any more: the rule is PlainPassword's, so the
+        // reset endpoint gets it without having to remember it. What arrives is
+        // an InvalidArgumentException, which translate() already turns into 422.
         try {
             $userId = $this->handle(new RegisterUser($email, $password));
         } catch (HandlerFailedException $e) {

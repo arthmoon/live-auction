@@ -6,7 +6,7 @@ namespace App\Identity\Infrastructure\Mailer;
 
 use App\Identity\Application\Port\VerificationMailer;
 use App\Identity\Domain\Model\Email;
-use App\Identity\Domain\Model\VerificationToken;
+use App\Identity\Domain\Model\OneTimeToken;
 use SensitiveParameter;
 use Symfony\Component\Mailer\MailerInterface;
 use Symfony\Component\Mime\Email as MimeEmail;
@@ -19,7 +19,7 @@ final readonly class SymfonyVerificationMailer implements VerificationMailer
         private string $sender,
     ) {}
 
-    public function sendVerificationLink(Email $to, #[SensitiveParameter] VerificationToken $token): void
+    public function sendVerificationLink(Email $to, #[SensitiveParameter] OneTimeToken $token): void
     {
         // The link points at the frontend, which then POSTs the token back.
         // A GET that activates an account is followed by every mail client's

@@ -63,12 +63,12 @@ final class RegisterUserHandlerTest extends TestCase
 
     public function testRegisteringTwiceWithTheSameAddressIsRejected(): void
     {
-        ($this->handler)(new RegisterUser('bidder@example.com', 'first'));
+        ($this->handler)(new RegisterUser('bidder@example.com', 'the first password'));
 
         $this->expectException(EmailAlreadyRegistered::class);
 
         try {
-            ($this->handler)(new RegisterUser('bidder@example.com', 'second'));
+            ($this->handler)(new RegisterUser('bidder@example.com', 'the second password'));
         } finally {
             self::assertSame(1, $this->users->count());
         }
@@ -81,11 +81,11 @@ final class RegisterUserHandlerTest extends TestCase
      */
     public function testUniquenessIsCheckedAgainstTheNormalisedAddress(): void
     {
-        ($this->handler)(new RegisterUser('bidder@example.com', 'first'));
+        ($this->handler)(new RegisterUser('bidder@example.com', 'the first password'));
 
         $this->expectException(EmailAlreadyRegistered::class);
 
-        ($this->handler)(new RegisterUser('BIDDER@EXAMPLE.COM', 'second'));
+        ($this->handler)(new RegisterUser('BIDDER@EXAMPLE.COM', 'the second password'));
     }
 
     public function testAMalformedAddressNeverReachesStorage(): void
@@ -93,7 +93,7 @@ final class RegisterUserHandlerTest extends TestCase
         $this->expectException(InvalidArgumentException::class);
 
         try {
-            ($this->handler)(new RegisterUser('not-an-address', 'whatever'));
+            ($this->handler)(new RegisterUser('not-an-address', 'a valid enough password'));
         } finally {
             self::assertSame(0, $this->users->count());
         }
@@ -101,7 +101,7 @@ final class RegisterUserHandlerTest extends TestCase
 
     public function testTheAggregateCarriesItsEventForTheOutboxToCollect(): void
     {
-        $id = ($this->handler)(new RegisterUser('bidder@example.com', 'secret'));
+        $id = ($this->handler)(new RegisterUser('bidder@example.com', 'a valid enough password'));
 
         self::assertTrue(
             $this->users->get($id)->hasRecordedEvents(),
@@ -111,7 +111,7 @@ final class RegisterUserHandlerTest extends TestCase
 
     public function testRegistrationCannotProduceAnythingButABidder(): void
     {
-        $command = new RegisterUser('seller@example.com', 'secret');
+        $command = new RegisterUser('seller@example.com', 'a valid enough password');
 
         self::assertSame(
             ['email', 'plainPassword'],

@@ -6,6 +6,8 @@ namespace App\Identity\Infrastructure\Security;
 
 use App\Identity\Application\Port\PasswordHasher;
 use App\Identity\Domain\Model\HashedPassword;
+use App\Identity\Domain\Model\PlainPassword;
+use SensitiveParameter;
 use Symfony\Component\PasswordHasher\Hasher\PasswordHasherFactoryInterface;
 use Symfony\Component\PasswordHasher\PasswordHasherInterface;
 
@@ -23,12 +25,12 @@ final readonly class SymfonyPasswordHasher implements PasswordHasher
         $this->hasher = $factory->getPasswordHasher(SecurityUser::class);
     }
 
-    public function hash(string $plainPassword): HashedPassword
+    public function hash(PlainPassword $plainPassword): HashedPassword
     {
-        return HashedPassword::fromHash($this->hasher->hash($plainPassword));
+        return HashedPassword::fromHash($this->hasher->hash($plainPassword->value));
     }
 
-    public function verify(HashedPassword $hash, string $plainPassword): bool
+    public function verify(HashedPassword $hash, #[SensitiveParameter] string $plainPassword): bool
     {
         return $this->hasher->verify($hash->value, $plainPassword);
     }

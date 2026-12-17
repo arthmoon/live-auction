@@ -12,11 +12,11 @@ use App\Identity\Domain\Event\EmailVerified;
 use App\Identity\Domain\Exception\VerificationFailed;
 use App\Identity\Domain\Model\Email;
 use App\Identity\Domain\Model\HashedPassword;
+use App\Identity\Domain\Model\OneTimeToken;
 use App\Identity\Domain\Model\Role;
 use App\Identity\Domain\Model\User;
 use App\Identity\Domain\Model\UserId;
 use App\Identity\Domain\Model\UserStatus;
-use App\Identity\Domain\Model\VerificationToken;
 use App\Shared\Domain\Clock\FrozenClock;
 use App\Tests\Support\Identity\InMemoryEmailVerificationRepository;
 use App\Tests\Support\Identity\InMemoryUserRepository;
@@ -169,7 +169,7 @@ final class EmailVerificationFlowTest extends TestCase
     {
         $this->expectException(VerificationFailed::class);
 
-        ($this->verify)(new VerifyEmail(VerificationToken::generate()->value));
+        ($this->verify)(new VerifyEmail(OneTimeToken::generate()->value));
     }
 
     /**

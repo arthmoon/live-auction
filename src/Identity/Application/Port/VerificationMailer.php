@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Identity\Application\Port;
 
 use App\Identity\Domain\Model\Email;
-use App\Identity\Domain\Model\VerificationToken;
+use App\Identity\Domain\Model\OneTimeToken;
 use SensitiveParameter;
 
 /**
@@ -18,6 +18,6 @@ interface VerificationMailer
     public function sendVerificationLink(
         Email $to,
         #[SensitiveParameter]
-        VerificationToken $token,
+        OneTimeToken $token,
     ): void;
 }

@@ -9,7 +9,12 @@ use SensitiveParameter;
 use Stringable;
 
 /**
- * The secret that travels in a verification email.
+ * A single-use secret that travels by mail: the email-verification link, the
+ * password-reset link, and whatever comes next that works the same way.
+ *
+ * One class rather than one per flow, because the reasoning below is what makes
+ * it safe and it should not have to be repeated — or, worse, be repeated with
+ * one of the copies drifting.
  *
  * It exists in plaintext exactly once — at generation, long enough to be put
  * into a message — and is never stored. What goes to the database is its hash,
@@ -21,7 +26,7 @@ use Stringable;
  * hash's worth of CPU on every verification attempt — which is a denial of
  * service waiting to be found.
  */
-final readonly class VerificationToken implements Stringable
+final readonly class OneTimeToken implements Stringable
 {
     private const int BYTES = 32;
 
@@ -38,7 +43,7 @@ final readonly class VerificationToken implements Stringable
     public static function fromString(#[SensitiveParameter] string $value): self
     {
         if ('' === trim($value)) {
-            throw new InvalidArgumentException('A verification token must not be empty.');
+            throw new InvalidArgumentException('A one-time token must not be empty.');
         }
 
         return new self($value);

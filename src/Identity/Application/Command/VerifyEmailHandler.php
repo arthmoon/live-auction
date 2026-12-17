@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Identity\Application\Command;
 
 use App\Identity\Domain\Exception\VerificationFailed;
+use App\Identity\Domain\Model\OneTimeToken;
 use App\Identity\Domain\Model\UserId;
-use App\Identity\Domain\Model\VerificationToken;
 use App\Identity\Domain\Repository\EmailVerificationRepository;
 use App\Identity\Domain\Repository\UserRepository;
 use Psr\Clock\ClockInterface;
@@ -24,7 +24,7 @@ final readonly class VerifyEmailHandler
      */
     public function __invoke(VerifyEmail $command): UserId
     {
-        $hash = VerificationToken::fromString($command->token)->hash();
+        $hash = OneTimeToken::fromString($command->token)->hash();
 
         $verification = $this->verifications->findByTokenHash($hash)
             ?? throw VerificationFailed::noSuchToken();
