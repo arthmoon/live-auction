@@ -49,7 +49,7 @@ final readonly class DisableTwoFactorHandler
         }
 
         $now = $this->clock->now();
-        $currentStep = intdiv($now->getTimestamp(), TwoFactor::STEP_SECONDS);
+        $currentStep = TwoFactor::stepAt($now);
 
         // Switching the second factor off is exactly what someone who has
         // stolen a session wants to do, so it costs a code like everything else

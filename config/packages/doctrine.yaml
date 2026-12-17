@@ -33,6 +33,7 @@ doctrine:
             identity_two_factor_id: App\Identity\Infrastructure\Persistence\Doctrine\Type\TwoFactorIdType
             identity_sealed_secret: App\Identity\Infrastructure\Persistence\Doctrine\Type\SealedSecretType
             identity_recovery_codes: App\Identity\Infrastructure\Persistence\Doctrine\Type\RecoveryCodesType
+            identity_two_factor_challenge_id: App\Identity\Infrastructure\Persistence\Doctrine\Type\TwoFactorChallengeIdType
 
     orm:
         auto_generate_proxy_classes: '%kernel.debug%'

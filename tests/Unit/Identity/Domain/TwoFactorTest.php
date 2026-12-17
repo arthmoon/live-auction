@@ -402,6 +402,48 @@ final class TwoFactorTest extends TestCase
         self::assertSame(0, $twoFactor->failedAttempts());
     }
 
+    /**
+     * A recovery code of the wrong shape cannot match anything, and must not be
+     * cheaper than one that could: free attempts are a way to tell the two
+     * apart by watching when the lockout arrives.
+     */
+    public function testRefusingAMalformedRecoveryCodeStillCosts(): void
+    {
+        $twoFactor = $this->confirmed();
+        $at = new DateTimeImmutable(self::AT);
+
+        try {
+            // No self::fail() after this: the method is typed `never`, which
+            // says there is no path where it returns.
+            $twoFactor->rejectRecoveryCode($at);
+        } catch (TwoFactorFailed $e) {
+            self::assertSame(TwoFactorFailure::Code, $e->failure);
+            self::assertSame('No unused recovery code matches.', $e->getMessage());
+        }
+
+        self::assertSame(1, $twoFactor->failedAttempts());
+    }
+
+    public function testALockedAccountSaysSoRatherThanRefusingTheShape(): void
+    {
+        $twoFactor = $this->confirmed();
+        $at = new DateTimeImmutable(self::AT);
+
+        for ($i = 0; $i < TwoFactor::MAX_FAILURES; ++$i) {
+            $this->swallow(fn() => $twoFactor->acceptStep(null, self::STEP, $at));
+        }
+
+        try {
+            $twoFactor->rejectRecoveryCode($at);
+        } catch (TwoFactorFailed $e) {
+            // The lock is checked first, so a locked account does not spend a
+            // further attempt on something it was never going to look at.
+            self::assertSame(TwoFactorFailure::Throttled, $e->failure);
+        }
+
+        self::assertSame(0, $twoFactor->failedAttempts());
+    }
+
     public function testARecoveryCodeCannotBeSpentTwice(): void
     {
         $codes = $this->ten();

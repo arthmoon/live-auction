@@ -32,7 +32,7 @@ final readonly class ConfirmTwoFactorEnrolmentHandler
             ?? throw TwoFactorFailed::notEnrolled();
 
         $now = $this->clock->now();
-        $currentStep = intdiv($now->getTimestamp(), TwoFactor::STEP_SECONDS);
+        $currentStep = TwoFactor::stepAt($now);
 
         $codes = [];
         for ($i = 0; $i < RecoveryCodes::COUNT; ++$i) {

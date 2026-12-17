@@ -194,6 +194,33 @@ final class TwoFactor extends AggregateRoot
         $this->recoveryCodes = RecoveryCodes::issue($codes);
     }
 
+    /**
+     * Which time step a moment falls in. The step size is a rule of ours, so
+     * the arithmetic lives next to it rather than being repeated by every
+     * handler that needs to ask.
+     */
+    public static function stepAt(DateTimeImmutable $at): int
+    {
+        return intdiv($at->getTimestamp(), self::STEP_SECONDS);
+    }
+
+    /**
+     * Refuses a recovery code that was never ours to begin with — one of the
+     * wrong shape, which cannot match anything.
+     *
+     * It still costs an attempt. Letting a malformed code be free would be a
+     * way to tell "wrong shape" from "wrong code" by watching the lockout.
+     *
+     * @throws TwoFactorFailed
+     */
+    public function rejectRecoveryCode(DateTimeImmutable $at): never
+    {
+        $this->assertNotLockedAt($at);
+        $this->registerFailure($at);
+
+        throw TwoFactorFailed::noSuchRecoveryCode();
+    }
+
     public function isConfirmed(): bool
     {
         return null !== $this->confirmedAt;

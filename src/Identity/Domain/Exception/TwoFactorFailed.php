@@ -75,6 +75,11 @@ final class TwoFactorFailed extends DomainException
         return new self('This sign-in attempt is no longer valid. Start again.', TwoFactorFailure::State);
     }
 
+    public static function accountCannotAuthenticate(): self
+    {
+        return new self('This account was suspended during sign-in.', TwoFactorFailure::State);
+    }
+
     public static function lockedOut(): self
     {
         return new self('Too many wrong codes. Try again later.', TwoFactorFailure::Throttled);
