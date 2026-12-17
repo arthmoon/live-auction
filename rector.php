@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
+use Rector\CodeQuality\Rector\Identical\FlipTypeControlToUseExclusiveTypeRector;
 use Rector\Config\RectorConfig;
+use Rector\Php84\Rector\MethodCall\NewMethodCallWithoutParenthesesRector;
 use Rector\Set\ValueObject\LevelSetList;
 
 return RectorConfig::configure()
@@ -16,5 +18,27 @@ return RectorConfig::configure()
         privatization: true,
         earlyReturn: true,
     )
+    ->withSkip([
+        // Deptrac 2.0.4 parses with its own bundled nikic/php-parser v4, which
+        // does not know PHP 8.4. When this rule rewrote `(new X())->y()` to
+        // `new X()->y()`, deptrac stopped being able to read those files — and
+        // said nothing useful: it printed "Syntax Error" and still exited 0, so
+        // the architecture gate went blind while the build stayed green.
+        //
+        // The parser of the strictest gate is the syntax floor for the whole
+        // repository. One style everywhere beats "modern in src/, old in the
+        // files deptrac happens to read".
+        //
+        // Escape hatch, if the floor ever gets expensive: replace deptrac with
+        // PHPat, which runs inside PHPStan and so shares its parser. See
+        // docs/adr/0010.
+        NewMethodCallWithoutParenthesesRector::class,
+
+        // "Not yet consumed" is a question about state, not about type.
+        // `null !== $this->consumedAt` says exactly that; `$this->consumedAt
+        // instanceof DateTimeImmutable` makes the reader translate it back.
+        // The rule earns its keep narrowing unions in signatures; we have none.
+        FlipTypeControlToUseExclusiveTypeRector::class,
+    ])
     ->withImportNames(importShortClasses: false)
     ->withCache(__DIR__.'/var/rector');

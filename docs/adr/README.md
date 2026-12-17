@@ -15,3 +15,4 @@
 | [0007](0007-security-adapter-not-domain-user.md) | Фаервол получает адаптер, а не доменного пользователя | Accepted |
 | [0008](0008-utc-microsecond-timestamps.md) | Время хранится в UTC с точностью до микросекунды | Accepted |
 | [0009](0009-architecture-rules-are-executable.md) | Архитектурные правила исполняемы, а не декларативны | Accepted |
+| [0010](0010-tooling-syntax-floor.md) | Проверка, которая не смогла проверить, обязана падать | Accepted |

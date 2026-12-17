@@ -109,10 +109,23 @@ qa: cs stan deptrac rector db-validate test ## Everything CI runs, locally — s
 stan: ## Static analysis (PHPStan level 10 + custom domain rules)
 	$(RUN) vendor/bin/phpstan analyse --memory-limit=1G
 
+# Deptrac prints "Syntax Error" for a file it cannot parse and then exits 0.
+# A file it cannot read is a file it does not check, so the gate goes quiet
+# while the build stays green. Turn that silence into a failure.
+define deptrac_analyse
+	@out="$$($(RUN) vendor/bin/deptrac analyse --config-file=$(1) --no-progress 2>&1)"; status=$$?; \
+	printf '%s\n' "$$out"; \
+	if printf '%s\n' "$$out" | grep -q 'Syntax Error'; then \
+		printf '\n%s\n' 'deptrac could not parse the file(s) above, so it did not check them: $(1) proved nothing.' >&2; \
+		exit 1; \
+	fi; \
+	exit $$status
+endef
+
 .PHONY: deptrac
 deptrac: ## Enforce layer and bounded-context boundaries
-	$(RUN) vendor/bin/deptrac analyse --config-file=deptrac-layers.yaml --no-progress
-	$(RUN) vendor/bin/deptrac analyse --config-file=deptrac-contexts.yaml --no-progress
+	$(call deptrac_analyse,deptrac-layers.yaml)
+	$(call deptrac_analyse,deptrac-contexts.yaml)
 
 .PHONY: cs
 cs: ## Check code style

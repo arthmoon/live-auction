@@ -75,7 +75,7 @@ final class UtcDateTimeImmutableType extends Type
         }
 
         try {
-            return new DateTimeImmutable($value)->setTimezone($this->utc());
+            return (new DateTimeImmutable($value))->setTimezone($this->utc());
         } catch (Exception $e) {
             throw ValueNotConvertible::new($value, self::NAME, $e->getMessage(), $e);
         }

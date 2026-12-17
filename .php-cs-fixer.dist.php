@@ -12,6 +12,13 @@ return (new PhpCsFixer\Config())
         '@PER-CS2.0' => true,
         '@PHP84Migration' => true,
         '@PHPUnit100Migration:risky' => true,
+
+        // ADR 0010: парсер deptrac — синтаксический пол репозитория, поэтому
+        // скобки у `new` остаются. @PHP84Migration по умолчанию их снимает;
+        // здесь мы не просто сохраняем их, а требуем — правило из ADR
+        // становится исполняемым, а не договорённостью.
+        'new_expression_parentheses' => ['use_parentheses' => true],
+
         'declare_strict_types' => true,
         'strict_param' => true,
         'strict_comparison' => true,

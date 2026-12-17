@@ -28,6 +28,7 @@ ADR 0002 заявляет: домен не знает фреймворк. До �
 | Миграции полностью описывают маппинг | `doctrine:schema:validate` в CI |
 | Воркер RoadRunner не течёт | `WorkerStateLeakTest` |
 | Тесты проверяют поведение, а не его наличие | `minCoveredMsi: 100` |
+| Проверка действительно прочитала файлы, а не пропустила их | `Syntax Error` валит `make deptrac`, см. ADR 0010 |
 
 ## Слой Framework
 
