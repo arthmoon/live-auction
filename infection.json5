@@ -25,6 +25,20 @@
       ignore: [
         "App\\Identity\\Domain\\Model\\Email::fromString"
       ]
+    },
+
+    CastString: {
+      // The cast is there for the type checker, not for a behaviour. PHP says
+      // preg_replace returns ?string because it returns null on a PREG error —
+      // which a literal pattern and a string subject cannot produce. So the
+      // cast is unreachable by construction and no input can kill the mutant.
+      //
+      // It stays because PHPStan at level 10 is right to insist: "cannot fail"
+      // is a claim about today's pattern, and the cast is what keeps it true
+      // if that changes.
+      ignore: [
+        "App\\Catalog\\Domain\\Model\\CategorySlug::fromName"
+      ]
     }
   },
 

@@ -22,6 +22,15 @@ services:
         tags:
             - { name: messenger.message_handler, bus: command.bus }
 
+    # And the read side, on its own bus. Two resources rather than one tagged
+    # by convention, so that which bus a handler belongs to is stated by where
+    # it lives rather than guessed from its name.
+    App\QueryHandlers:
+        namespace: App\
+        resource: '../src/*/Application/Query/*Handler.php'
+        tags:
+            - { name: messenger.message_handler, bus: query.bus }
+
     Psr\Clock\ClockInterface: '@App\Shared\Infrastructure\Clock\SystemClock'
 
     # Ports to adapters. Each line is a place where the domain stated what it
@@ -35,6 +44,7 @@ services:
     App\Identity\Domain\Repository\TwoFactorRepository: '@App\Identity\Infrastructure\Persistence\Doctrine\DoctrineTwoFactorRepository'
     App\Identity\Application\Port\TotpSecrets: '@App\Identity\Infrastructure\Totp\Rfc6238TotpSecrets'
     App\Identity\Domain\Repository\TwoFactorChallengeRepository: '@App\Identity\Infrastructure\Persistence\Doctrine\DoctrineTwoFactorChallengeRepository'
+    App\Catalog\Domain\Repository\CategoryRepository: '@App\Catalog\Infrastructure\Persistence\Doctrine\DoctrineCategoryRepository'
 
     # Both mailers need the same two scalars: where the frontend lives and who
     # the mail comes from. Named here rather than bound globally, so adding a

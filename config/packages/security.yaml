@@ -51,6 +51,10 @@ security:
         # precisely whoever cannot authenticate.
         - { path: ^/api/password/forgot$, roles: PUBLIC_ACCESS }
         - { path: ^/api/password/reset$, roles: PUBLIC_ACCESS }
+        # Reading the catalogue needs no account — a catalogue nobody can see
+        # is not a catalogue. Writing to it falls through to the rule below and
+        # then to #[IsGranted('ROLE_ADMIN')] on the route itself.
+        - { path: ^/api/catalog/, roles: PUBLIC_ACCESS, methods: [GET] }
         - { path: ^/api, roles: IS_AUTHENTICATED_FULLY }
 
 when@test:

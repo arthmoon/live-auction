@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Rector\CodeQuality\Rector\Identical\FlipTypeControlToUseExclusiveTypeRector;
 use Rector\Config\RectorConfig;
+use Rector\DeadCode\Rector\ClassMethod\RemoveUnusedPublicMethodParameterRector;
 use Rector\Php84\Rector\MethodCall\NewMethodCallWithoutParenthesesRector;
 use Rector\Set\ValueObject\LevelSetList;
 
@@ -33,6 +34,19 @@ return RectorConfig::configure()
         // PHPat, which runs inside PHPStan and so shares its parser. See
         // docs/adr/0010.
         NewMethodCallWithoutParenthesesRector::class,
+
+        // Not on message handlers. The parameter of __invoke() is how
+        // Messenger decides which handler a message goes to, so a handler
+        // whose message carries no data has a parameter it never reads — and
+        // deleting it is correct by syntax and wrong by effect: the handler
+        // stops being found, at runtime, with nothing failing at build time.
+        //
+        // Caught by PHPStan only because the tests call the handler directly.
+        // Without that, `make fix` would have quietly broken the query bus.
+        RemoveUnusedPublicMethodParameterRector::class => [
+            __DIR__ . '/src/*/Application/Command/*Handler.php',
+            __DIR__ . '/src/*/Application/Query/*Handler.php',
+        ],
 
         // "Not yet consumed" is a question about state, not about type.
         // `null !== $this->consumedAt` says exactly that; `$this->consumedAt

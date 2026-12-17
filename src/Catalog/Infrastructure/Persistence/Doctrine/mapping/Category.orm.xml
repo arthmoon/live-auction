@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    See Identity's User.orm.xml for why the mapping is XML and why the file is
+    named after the class with the prefix stripped.
+-->
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping
+                                      https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+
+    <entity name="App\Catalog\Domain\Model\Category" table="catalog_categories" repository-class="App\Catalog\Infrastructure\Persistence\Doctrine\DoctrineCategoryRepository">
+
+        <id name="id" type="catalog_category_id" column="id">
+            <generator strategy="NONE"/>
+        </id>
+
+        <!-- A plain column, not an association. The parent is referenced by
+             identity like everywhere else here, and a self-referencing
+             many-to-one would invite lazy loading up the tree one query at a
+             time — which is exactly what all() exists to avoid. -->
+        <field name="parentId" type="catalog_category_id" column="parent_id" nullable="true"/>
+
+        <field name="name" type="catalog_category_name" column="name" nullable="false"/>
+        <field name="slug" type="catalog_category_slug" column="slug" nullable="false"/>
+
+        <!-- Stored rather than derived: it is set once from the parent's depth
+             and read on every listing, and recomputing it means walking up. -->
+        <field name="depth" type="integer" column="depth" nullable="false"/>
+
+        <unique-constraints>
+            <unique-constraint name="uniq_catalog_categories_slug" columns="slug"/>
+        </unique-constraints>
+
+        <indexes>
+            <index name="idx_catalog_categories_parent" columns="parent_id"/>
+        </indexes>
+
+    </entity>
+
+</doctrine-mapping>

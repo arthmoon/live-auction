@@ -34,6 +34,9 @@ doctrine:
             identity_sealed_secret: App\Identity\Infrastructure\Persistence\Doctrine\Type\SealedSecretType
             identity_recovery_codes: App\Identity\Infrastructure\Persistence\Doctrine\Type\RecoveryCodesType
             identity_two_factor_challenge_id: App\Identity\Infrastructure\Persistence\Doctrine\Type\TwoFactorChallengeIdType
+            catalog_category_id: App\Catalog\Infrastructure\Persistence\Doctrine\Type\CategoryIdType
+            catalog_category_name: App\Catalog\Infrastructure\Persistence\Doctrine\Type\CategoryNameType
+            catalog_category_slug: App\Catalog\Infrastructure\Persistence\Doctrine\Type\CategorySlugType
 
     orm:
         auto_generate_proxy_classes: '%kernel.debug%'
@@ -56,6 +59,15 @@ doctrine:
                 dir: '%kernel.project_dir%/src/Identity/Infrastructure/Persistence/Doctrine/mapping'
                 prefix: 'App\Identity\Domain\Model'
                 alias: Identity
+
+            # One mapping per bounded context, not one for src/. A context that
+            # cannot be unmapped on its own is a context that is only a folder.
+            Catalog:
+                type: xml
+                is_bundle: false
+                dir: '%kernel.project_dir%/src/Catalog/Infrastructure/Persistence/Doctrine/mapping'
+                prefix: 'App\Catalog\Domain\Model'
+                alias: Catalog
 
 when@test:
     doctrine:
