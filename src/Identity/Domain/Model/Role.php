@@ -15,6 +15,23 @@ enum Role: string
     case Admin = 'admin';
 
     /**
+     * Sellers and admins may not switch the second factor off.
+     *
+     * A seller's account holds other people's money on its way out and the
+     * power to put a lot in front of an audience; an admin's can suspend anyone.
+     * A bidder decides for themselves, because a second factor demanded at
+     * registration is a second factor nobody enrols in.
+     *
+     * The rule lives here rather than in the handler that enforces it, so the
+     * next place that needs it — onboarding a seller, say — asks the role
+     * instead of carrying its own copy of the comparison.
+     */
+    public function requiresSecondFactor(): bool
+    {
+        return self::Bidder !== $this;
+    }
+
+    /**
      * @return list<string>
      */
     public function securityRoles(): array

@@ -30,6 +30,9 @@ doctrine:
             identity_email_verification_id: App\Identity\Infrastructure\Persistence\Doctrine\Type\EmailVerificationIdType
             identity_token_hash: App\Identity\Infrastructure\Persistence\Doctrine\Type\TokenHashType
             identity_password_reset_id: App\Identity\Infrastructure\Persistence\Doctrine\Type\PasswordResetIdType
+            identity_two_factor_id: App\Identity\Infrastructure\Persistence\Doctrine\Type\TwoFactorIdType
+            identity_sealed_secret: App\Identity\Infrastructure\Persistence\Doctrine\Type\SealedSecretType
+            identity_recovery_codes: App\Identity\Infrastructure\Persistence\Doctrine\Type\RecoveryCodesType
 
     orm:
         auto_generate_proxy_classes: '%kernel.debug%'

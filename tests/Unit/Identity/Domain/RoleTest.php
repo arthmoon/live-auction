@@ -26,4 +26,16 @@ final class RoleTest extends TestCase
     {
         self::assertContains('ROLE_BIDDER', Role::Seller->securityRoles());
     }
+
+    /**
+     * A seller's account holds other people's money on its way out; an admin's
+     * can suspend anyone. A bidder decides for themselves, because a second
+     * factor demanded at registration is a second factor nobody enrols in.
+     */
+    public function testOnlyABidderMaySwitchTheSecondFactorOff(): void
+    {
+        self::assertFalse(Role::Bidder->requiresSecondFactor());
+        self::assertTrue(Role::Seller->requiresSecondFactor());
+        self::assertTrue(Role::Admin->requiresSecondFactor());
+    }
 }

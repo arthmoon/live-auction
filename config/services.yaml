@@ -32,6 +32,8 @@ services:
     App\Identity\Application\Port\VerificationMailer: '@App\Identity\Infrastructure\Mailer\SymfonyVerificationMailer'
     App\Identity\Domain\Repository\PasswordResetRepository: '@App\Identity\Infrastructure\Persistence\Doctrine\DoctrinePasswordResetRepository'
     App\Identity\Application\Port\PasswordResetMailer: '@App\Identity\Infrastructure\Mailer\SymfonyPasswordResetMailer'
+    App\Identity\Domain\Repository\TwoFactorRepository: '@App\Identity\Infrastructure\Persistence\Doctrine\DoctrineTwoFactorRepository'
+    App\Identity\Application\Port\TotpSecrets: '@App\Identity\Infrastructure\Totp\Rfc6238TotpSecrets'
 
     # Both mailers need the same two scalars: where the frontend lives and who
     # the mail comes from. Named here rather than bound globally, so adding a
@@ -45,3 +47,8 @@ services:
         arguments:
             $frontendUrl: '%env(string:APP_FRONTEND_URL)%'
             $sender: '%env(string:MAILER_SENDER)%'
+
+    App\Identity\Infrastructure\Totp\Rfc6238TotpSecrets:
+        arguments:
+            $base64Key: '%env(string:TOTP_SECRET_KEY)%'
+            $issuer: '%env(string:TOTP_ISSUER)%'

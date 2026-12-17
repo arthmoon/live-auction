@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    See User.orm.xml for why the mapping is XML and why the file is named after
+    the class with the prefix stripped.
+-->
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping
+                                      https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+
+    <entity name="App\Identity\Domain\Model\TwoFactor" table="identity_two_factors" repository-class="App\Identity\Infrastructure\Persistence\Doctrine\DoctrineTwoFactorRepository">
+
+        <id name="id" type="identity_two_factor_id" column="id">
+            <generator strategy="NONE"/>
+        </id>
+
+        <field name="userId" type="identity_user_id" column="user_id" nullable="false"/>
+
+        <field name="secret" type="identity_sealed_secret" column="sealed_secret" nullable="false"/>
+        <field name="confirmedAt" type="utc_datetime_immutable" column="confirmed_at" nullable="true"/>
+
+        <!-- The last time step honoured for this account. Replay protection is
+             a single integer because the steps only ever go forwards. -->
+        <field name="lastAcceptedStep" type="integer" column="last_accepted_step" nullable="true"/>
+
+        <field name="recoveryCodes" type="identity_recovery_codes" column="recovery_codes" nullable="false"/>
+
+        <unique-constraints>
+            <!-- Unique, not merely indexed: TOTP is the only method, so a
+                 second row would be a second phone nobody asked for. The
+                 repository's signature says "at most one"; this is what makes
+                 it true. Named, because `unique="true"` on the field leaves
+                 Doctrine to invent UNIQ_7120DDEA76ED395, and the first person
+                 to read that in a slow-query log will not thank us. -->
+            <unique-constraint name="uniq_identity_two_factors_user" columns="user_id"/>
+        </unique-constraints>
+
+    </entity>
+
+</doctrine-mapping>

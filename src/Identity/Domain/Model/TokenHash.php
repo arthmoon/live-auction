@@ -22,7 +22,22 @@ final readonly class TokenHash implements Stringable
 
     public static function of(OneTimeToken $token): self
     {
-        return new self(hash('sha256', $token->value));
+        return self::ofSecret($token->value);
+    }
+
+    /**
+     * For secrets that are not OneTimeToken but are its equal in strength — a
+     * recovery code, which is 128 bits of our own randomness in a shape a
+     * person can type.
+     *
+     * The strength is the precondition, not a detail. A short secret hashed
+     * this way is guessable offline from a leaked table, and would need a slow
+     * hash instead. Nothing here enforces that, so the callers are few and each
+     * says in its own code where its entropy comes from.
+     */
+    public static function ofSecret(string $secret): self
+    {
+        return new self(hash('sha256', $secret));
     }
 
     public static function fromString(string $value): self
