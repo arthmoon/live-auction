@@ -28,6 +28,16 @@ interface CategoryRepository
     public function existsWithSlug(CategorySlug $slug): bool;
 
     /**
+     * Whether this category has any children.
+     *
+     * Asked before a lot is filed here: a lot hangs on a category with no
+     * sub-categories, which is a different rule from "a lot hangs on the
+     * deepest level" and the reason the tree does not have to be three deep
+     * everywhere.
+     */
+    public function hasChildren(CategoryId $id): bool;
+
+    /**
      * The whole tree, ordered so that a parent always comes before its
      * children.
      *

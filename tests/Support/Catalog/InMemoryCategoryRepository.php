@@ -41,6 +41,11 @@ final class InMemoryCategoryRepository implements CategoryRepository
         return $this->findBySlug($slug) instanceof Category;
     }
 
+    public function hasChildren(CategoryId $id): bool
+    {
+        return array_any($this->categories, fn(Category $category): bool => $category->parentId()?->equals($id) ?? false);
+    }
+
     public function all(): array
     {
         $categories = array_values($this->categories);

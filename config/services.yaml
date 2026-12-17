@@ -45,6 +45,7 @@ services:
     App\Identity\Application\Port\TotpSecrets: '@App\Identity\Infrastructure\Totp\Rfc6238TotpSecrets'
     App\Identity\Domain\Repository\TwoFactorChallengeRepository: '@App\Identity\Infrastructure\Persistence\Doctrine\DoctrineTwoFactorChallengeRepository'
     App\Catalog\Domain\Repository\CategoryRepository: '@App\Catalog\Infrastructure\Persistence\Doctrine\DoctrineCategoryRepository'
+    App\Catalog\Domain\Repository\LotRepository: '@App\Catalog\Infrastructure\Persistence\Doctrine\DoctrineLotRepository'
 
     # Both mailers need the same two scalars: where the frontend lives and who
     # the mail comes from. Named here rather than bound globally, so adding a

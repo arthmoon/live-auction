@@ -11,6 +11,7 @@ use App\Catalog\Domain\Model\CategorySlug;
 use App\Catalog\Domain\Repository\CategoryRepository;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
+use SortDirection;
 
 /**
  * @extends ServiceEntityRepository<Category>
@@ -49,6 +50,16 @@ final class DoctrineCategoryRepository extends ServiceEntityRepository implement
             ->getSingleScalarResult();
     }
 
+    public function hasChildren(CategoryId $id): bool
+    {
+        return 0 < (int) $this->createQueryBuilder('c')
+            ->select('COUNT(c.id)')
+            ->where('c.parentId = :parent')
+            ->setParameter('parent', $id, 'catalog_category_id')
+            ->getQuery()
+            ->getSingleScalarResult();
+    }
+
     public function all(): array
     {
         /** @var list<Category> $categories */
@@ -57,8 +68,12 @@ final class DoctrineCategoryRepository extends ServiceEntityRepository implement
             // and the caller can build the tree in one pass. Then by name,
             // because a catalogue ordered by insertion time is a catalogue
             // nobody can find anything in.
-            ->orderBy('c.depth', 'ASC')
-            ->addOrderBy('c.name', 'ASC')
+            // SortDirection, not 'ASC'. ORM 3 deprecated the string, and
+            // PHPUnit is configured to fail on a deprecation rather than to
+            // print one — which is how a library's next major stops being a
+            // surprise. The enum is PHP 8.6's, polyfilled until then.
+            ->orderBy('c.depth', SortDirection::Ascending)
+            ->addOrderBy('c.name', SortDirection::Ascending)
             ->getQuery()
             ->getResult();
 

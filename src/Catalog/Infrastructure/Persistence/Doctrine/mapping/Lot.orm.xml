@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    See Identity's User.orm.xml for why the mapping is XML and why the file is
+    named after the class with the prefix stripped.
+-->
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping
+                                      https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+
+    <entity name="App\Catalog\Domain\Model\Lot" table="catalog_lots" repository-class="App\Catalog\Infrastructure\Persistence\Doctrine\DoctrineLotRepository">
+
+        <id name="id" type="catalog_lot_id" column="id">
+            <generator strategy="NONE"/>
+        </id>
+
+        <!-- Both references are by identity, not by association. The seller
+             lives in another context entirely; the category lives in this one
+             and is still not an association, because a lot is loaded to be
+             edited and a category is loaded to be listed. -->
+        <field name="sellerId" type="catalog_seller_id" column="seller_id" nullable="false"/>
+        <field name="categoryId" type="catalog_category_id" column="category_id" nullable="false"/>
+
+        <field name="title" type="catalog_lot_title" column="title" nullable="false"/>
+        <field name="description" type="catalog_lot_description" column="description" nullable="false"/>
+
+        <!-- Two columns, not one opaque Money. A price kept as a single value
+             cannot answer "lots under five hundred" in SQL, and a catalogue of
+             an auction will be asked that. The aggregate's own vocabulary is
+             still Money; these are storage and nothing outside it sees them. -->
+        <!-- integer, not bigint: DBAL hands bigint back as int|string
+             depending on the value, and a property typed int would then be a
+             type error waiting for a large number. INT caps a lot at
+             21,474,836.47 in its currency, which is a ceiling this house can
+             live with and a decision rather than an accident. -->
+        <field name="startingPriceMinor" type="integer" column="starting_price_minor" nullable="false"/>
+        <field name="reservePriceMinor" type="integer" column="reserve_price_minor" nullable="true"/>
+        <field name="currency" type="string" length="3" column="currency" nullable="false"/>
+
+        <field name="status" type="string" length="16" column="status" nullable="false" enum-type="App\Catalog\Domain\Model\LotStatus"/>
+
+        <field name="createdAt" type="utc_datetime_immutable" column="created_at" nullable="false"/>
+        <field name="submittedAt" type="utc_datetime_immutable" column="submitted_at" nullable="true"/>
+        <field name="decidedAt" type="utc_datetime_immutable" column="decided_at" nullable="true"/>
+        <field name="rejectionReason" type="catalog_rejection_reason" column="rejection_reason" nullable="true"/>
+
+        <indexes>
+            <!-- The seller's own list, newest first. -->
+            <index name="idx_catalog_lots_seller" columns="seller_id,created_at"/>
+            <!-- The curator's queue: one status, oldest first. -->
+            <index name="idx_catalog_lots_status" columns="status,submitted_at"/>
+            <!-- Asked before a category is given a child. -->
+            <index name="idx_catalog_lots_category" columns="category_id"/>
+        </indexes>
+
+    </entity>
+
+</doctrine-mapping>

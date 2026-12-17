@@ -25,7 +25,13 @@ abstract class AbstractStringValueType extends Type
 {
     public function getSQLDeclaration(array $column, AbstractPlatform $platform): string
     {
-        return $platform->getStringTypeDeclarationSQL(['length' => $this->maxLength()] + $column);
+        // A VARCHAR(20000) is legal in Postgres and misleading everywhere
+        // else: a value measured in paragraphs is text, and saying so stops
+        // the next person reading a bound into the column that the domain
+        // already states.
+        return $this->isText()
+            ? $platform->getClobTypeDeclarationSQL($column)
+            : $platform->getStringTypeDeclarationSQL(['length' => $this->maxLength()] + $column);
     }
 
     public function convertToDatabaseValue(mixed $value, AbstractPlatform $platform): ?string
@@ -79,4 +85,13 @@ abstract class AbstractStringValueType extends Type
     abstract protected function fromString(string $value): object;
 
     abstract protected function maxLength(): int;
+
+    /**
+     * Whether the value is long enough to belong in a text column. The length
+     * rule still applies — it just lives in the value object alone.
+     */
+    protected function isText(): bool
+    {
+        return false;
+    }
 }

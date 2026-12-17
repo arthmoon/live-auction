@@ -37,6 +37,11 @@ doctrine:
             catalog_category_id: App\Catalog\Infrastructure\Persistence\Doctrine\Type\CategoryIdType
             catalog_category_name: App\Catalog\Infrastructure\Persistence\Doctrine\Type\CategoryNameType
             catalog_category_slug: App\Catalog\Infrastructure\Persistence\Doctrine\Type\CategorySlugType
+            catalog_lot_id: App\Catalog\Infrastructure\Persistence\Doctrine\Type\LotIdType
+            catalog_seller_id: App\Catalog\Infrastructure\Persistence\Doctrine\Type\SellerIdType
+            catalog_lot_title: App\Catalog\Infrastructure\Persistence\Doctrine\Type\LotTitleType
+            catalog_lot_description: App\Catalog\Infrastructure\Persistence\Doctrine\Type\LotDescriptionType
+            catalog_rejection_reason: App\Catalog\Infrastructure\Persistence\Doctrine\Type\RejectionReasonType
 
     orm:
         auto_generate_proxy_classes: '%kernel.debug%'

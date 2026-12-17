@@ -16,6 +16,7 @@ use App\Catalog\Domain\Exception\SlugAlreadyTaken;
 use App\Catalog\Domain\Model\Category;
 use App\Catalog\Domain\Model\CategoryId;
 use App\Tests\Support\Catalog\InMemoryCategoryRepository;
+use App\Tests\Support\Catalog\InMemoryLotRepository;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
@@ -41,7 +42,7 @@ final class CategoryManagementTest extends TestCase
     protected function setUp(): void
     {
         $this->categories = new InMemoryCategoryRepository();
-        $this->create = new CreateCategoryHandler($this->categories);
+        $this->create = new CreateCategoryHandler($this->categories, new InMemoryLotRepository());
         $this->rename = new RenameCategoryHandler($this->categories);
         $this->list = new ListCategoriesHandler($this->categories);
     }
