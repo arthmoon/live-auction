@@ -6,13 +6,16 @@ namespace App\Catalog\Infrastructure\Http;
 
 use App\Catalog\Application\Command\ApproveLot;
 use App\Catalog\Application\Command\DraftLot;
+use App\Catalog\Application\Command\ImageUpload;
 use App\Catalog\Application\Command\RejectLot;
+use App\Catalog\Application\Command\RequestImageUpload;
 use App\Catalog\Application\Command\ReviseLot;
 use App\Catalog\Application\Command\SubmitLotForReview;
 use App\Catalog\Application\Command\WithdrawLot;
 use App\Catalog\Application\Query\ListLotsAwaitingReview;
 use App\Catalog\Application\Query\ListMyLots;
 use App\Catalog\Domain\Exception\CategoryNotFound;
+use App\Catalog\Domain\Exception\ImageRefused;
 use App\Catalog\Domain\Exception\LotNotFound;
 use App\Catalog\Domain\Exception\LotRejected;
 use App\Catalog\Domain\Model\Lot;
@@ -143,6 +146,43 @@ final readonly class LotController
         }
 
         return new JsonResponse(null, Response::HTTP_NO_CONTENT);
+    }
+
+    /**
+     * Hands out permission to write one object into our bucket, and nothing
+     * else: the bytes go from the browser to the store without passing through
+     * PHP. The row exists before the file does, which is the only way to tell
+     * a file we asked for from one somebody pushed into the bucket.
+     */
+    #[Route('/api/catalog/lots/{id}/images', name: 'catalog_request_image_upload', methods: ['POST'])]
+    #[IsGranted('ROLE_SELLER')]
+    public function requestImageUpload(string $id, #[CurrentUser] AuthenticatedUser $user, Request $request): JsonResponse
+    {
+        /** @var array<string, mixed> $payload */
+        $payload = $request->toArray();
+
+        try {
+            $upload = $this->dispatch(new RequestImageUpload($id, $user->id(), $this->string($payload, 'contentType')));
+        } catch (HandlerFailedException $e) {
+            return $this->translate($e);
+        }
+
+        if (!$upload instanceof ImageUpload) {
+            throw new LogicException('RequestImageUpload must be handled by exactly one handler returning an ImageUpload.');
+        }
+
+        return new JsonResponse([
+            'imageId' => $upload->imageId,
+            'upload' => [
+                'url' => $upload->ticket->url,
+                'method' => 'PUT',
+                // The browser must send these exactly: they are inside the
+                // signature, so the store refuses anything else.
+                'headers' => $upload->ticket->headers,
+                'maxBytes' => $upload->ticket->maxBytes,
+                'expiresAt' => $upload->ticket->expiresAt->format(DATE_RFC3339),
+            ],
+        ], Response::HTTP_CREATED);
     }
 
     #[Route('/api/catalog/lots/mine', name: 'catalog_my_lots', methods: ['GET'])]
@@ -277,7 +317,7 @@ final readonly class LotController
                 'Not found',
                 $cause->getMessage(),
             ),
-            $cause instanceof LotRejected, $cause instanceof InvalidArgumentException => $this->problem(
+            $cause instanceof LotRejected, $cause instanceof ImageRefused, $cause instanceof InvalidArgumentException => $this->problem(
                 Response::HTTP_UNPROCESSABLE_ENTITY,
                 'Invalid input',
                 $cause->getMessage(),

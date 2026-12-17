@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    See Identity's User.orm.xml for why the mapping is XML and why the file is
+    named after the class with the prefix stripped.
+-->
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping
+                                      https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+
+    <entity name="App\Catalog\Domain\Model\LotImage" table="catalog_lot_images" repository-class="App\Catalog\Infrastructure\Persistence\Doctrine\DoctrineLotImageRepository">
+
+        <id name="id" type="catalog_lot_image_id" column="id">
+            <generator strategy="NONE"/>
+        </id>
+
+        <field name="lotId" type="catalog_lot_id" column="lot_id" nullable="false"/>
+
+        <!-- Unique: one row per object, so a replayed request cannot end up
+             with two records pointing at the same bytes. -->
+        <field name="objectKey" type="catalog_object_key" column="object_key" nullable="false"/>
+
+        <field name="type" type="string" length="32" column="content_type" nullable="false" enum-type="App\Catalog\Domain\Model\ImageType"/>
+        <field name="status" type="string" length="16" column="status" nullable="false" enum-type="App\Catalog\Domain\Model\ImageStatus"/>
+        <field name="position" type="integer" column="position" nullable="false"/>
+
+        <field name="requestedAt" type="utc_datetime_immutable" column="requested_at" nullable="false"/>
+        <field name="settledAt" type="utc_datetime_immutable" column="settled_at" nullable="true"/>
+
+        <unique-constraints>
+            <unique-constraint name="uniq_catalog_lot_images_key" columns="object_key"/>
+        </unique-constraints>
+
+        <indexes>
+            <index name="idx_catalog_lot_images_lot" columns="lot_id,position"/>
+        </indexes>
+
+    </entity>
+
+</doctrine-mapping>

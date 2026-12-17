@@ -42,6 +42,8 @@ doctrine:
             catalog_lot_title: App\Catalog\Infrastructure\Persistence\Doctrine\Type\LotTitleType
             catalog_lot_description: App\Catalog\Infrastructure\Persistence\Doctrine\Type\LotDescriptionType
             catalog_rejection_reason: App\Catalog\Infrastructure\Persistence\Doctrine\Type\RejectionReasonType
+            catalog_lot_image_id: App\Catalog\Infrastructure\Persistence\Doctrine\Type\LotImageIdType
+            catalog_object_key: App\Catalog\Infrastructure\Persistence\Doctrine\Type\ObjectKeyType
 
     orm:
         auto_generate_proxy_classes: '%kernel.debug%'

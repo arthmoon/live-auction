@@ -46,6 +46,8 @@ services:
     App\Identity\Domain\Repository\TwoFactorChallengeRepository: '@App\Identity\Infrastructure\Persistence\Doctrine\DoctrineTwoFactorChallengeRepository'
     App\Catalog\Domain\Repository\CategoryRepository: '@App\Catalog\Infrastructure\Persistence\Doctrine\DoctrineCategoryRepository'
     App\Catalog\Domain\Repository\LotRepository: '@App\Catalog\Infrastructure\Persistence\Doctrine\DoctrineLotRepository'
+    App\Catalog\Domain\Repository\LotImageRepository: '@App\Catalog\Infrastructure\Persistence\Doctrine\DoctrineLotImageRepository'
+    App\Catalog\Application\Port\ImageStorage: '@App\Catalog\Infrastructure\Storage\S3ImageStorage'
 
     # Both mailers need the same two scalars: where the frontend lives and who
     # the mail comes from. Named here rather than bound globally, so adding a
@@ -64,3 +66,28 @@ services:
         arguments:
             $base64Key: '%env(string:TOTP_SECRET_KEY)%'
             $issuer: '%env(string:TOTP_ISSUER)%'
+
+    # Configured with the endpoint a *browser* can reach, not the one this
+    # container uses. Signing is a local computation and needs no network; a
+    # signature covers the Host header, so a URL signed against the compose
+    # service name and rewritten afterwards is a URL the store rejects.
+    #
+    # pathStyleEndpoint because MinIO answers at /bucket/key rather than at a
+    # bucket-shaped hostname, and so does every S3-compatible store that is
+    # not AWS itself.
+    catalog.s3.public:
+        class: AsyncAws\S3\S3Client
+        arguments:
+            $configuration:
+                endpoint: '%env(string:S3_PUBLIC_ENDPOINT)%'
+                region: '%env(string:S3_REGION)%'
+                accessKeyId: '%env(string:S3_KEY)%'
+                accessKeySecret: '%env(string:S3_SECRET)%'
+                pathStyleEndpoint: true
+
+    App\Catalog\Infrastructure\Storage\S3ImageStorage:
+        arguments:
+            $publicClient: '@catalog.s3.public'
+            $bucket: '%env(string:S3_BUCKET)%'
+            $publicEndpoint: '%env(string:S3_PUBLIC_ENDPOINT)%'
+            $uploadTtl: '%env(string:S3_UPLOAD_TTL)%'
