@@ -9,6 +9,7 @@ use App\Identity\Domain\Model\Email;
 use App\Identity\Domain\Model\OneTimeToken;
 use App\Identity\Domain\Model\PasswordReset;
 use App\Identity\Domain\Model\PasswordResetId;
+use App\Identity\Domain\Model\User;
 use App\Identity\Domain\Repository\PasswordResetRepository;
 use App\Identity\Domain\Repository\UserRepository;
 use InvalidArgumentException;
@@ -44,7 +45,7 @@ final readonly class RequestPasswordResetHandler
 
         $user = $this->users->findByEmail($email);
 
-        if (null === $user) {
+        if (!$user instanceof User) {
             return;
         }
 

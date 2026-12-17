@@ -26,7 +26,7 @@ final readonly class SymfonyVerificationMailer implements VerificationMailer
         // link prefetcher, and the person never sees the page that did it.
         $link = rtrim($this->frontendUrl, '/') . '/verify?token=' . rawurlencode($token->value);
 
-        $message = (new MimeEmail())
+        $message = new MimeEmail()
             ->from($this->sender)
             ->to($to->value)
             ->subject('Confirm your email address')

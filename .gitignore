@@ -39,11 +39,6 @@ phpstan.neon
 /.phpunit.cache/
 /.phpunit.result.cache
 ###< phpunit/phpunit ###
-
-###> qossmic/deptrac ###
-/.deptrac.cache
-###< qossmic/deptrac ###
-
 ###> infection/infection ###
 /infection.log
 ###< infection/infection ###
@@ -51,3 +46,7 @@ phpstan.neon
 ###> lexik/jwt-authentication-bundle ###
 /config/jwt/*.pem
 ###< lexik/jwt-authentication-bundle ###
+
+###> deptrac/deptrac ###
+/.deptrac.cache
+###< deptrac/deptrac ###

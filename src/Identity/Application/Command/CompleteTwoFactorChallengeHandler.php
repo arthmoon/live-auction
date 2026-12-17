@@ -50,9 +50,9 @@ final readonly class CompleteTwoFactorChallengeHandler
             if ('' !== $command->recoveryCode) {
                 $code = $this->recoveryCode($command->recoveryCode);
 
-                null === $code
-                    ? $twoFactor->rejectRecoveryCode($now)
-                    : $twoFactor->useRecoveryCode($code, $now);
+                $code instanceof RecoveryCode
+                    ? $twoFactor->useRecoveryCode($code, $now)
+                    : $twoFactor->rejectRecoveryCode($now);
             } else {
                 $step = TwoFactor::stepAt($now);
 

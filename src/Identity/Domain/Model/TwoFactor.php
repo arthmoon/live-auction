@@ -223,12 +223,12 @@ final class TwoFactor extends AggregateRoot
 
     public function isConfirmed(): bool
     {
-        return null !== $this->confirmedAt;
+        return $this->confirmedAt instanceof DateTimeImmutable;
     }
 
     public function isLockedAt(DateTimeImmutable $at): bool
     {
-        return null !== $this->lockedUntil && $at < $this->lockedUntil;
+        return $this->lockedUntil instanceof DateTimeImmutable && $at < $this->lockedUntil;
     }
 
     public function failedAttempts(): int

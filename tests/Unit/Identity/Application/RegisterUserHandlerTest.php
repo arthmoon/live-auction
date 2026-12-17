@@ -56,7 +56,7 @@ final class RegisterUserHandlerTest extends TestCase
 
         self::assertStringNotContainsString($plain, $stored->value);
         self::assertTrue(
-            (new FakePasswordHasher())->verify($stored, $plain),
+            new FakePasswordHasher()->verify($stored, $plain),
             'What was stored must be what the hasher produced — not the input, and not something else.',
         );
     }

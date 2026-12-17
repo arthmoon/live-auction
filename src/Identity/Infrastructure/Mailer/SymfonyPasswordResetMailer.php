@@ -23,7 +23,7 @@ final readonly class SymfonyPasswordResetMailer implements PasswordResetMailer
     {
         $link = rtrim($this->frontendUrl, '/') . '/reset-password?token=' . rawurlencode($token->value);
 
-        $message = (new MimeEmail())
+        $message = new MimeEmail()
             ->from($this->sender)
             ->to($to->value)
             ->subject('Reset your password')

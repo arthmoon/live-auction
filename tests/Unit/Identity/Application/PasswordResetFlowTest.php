@@ -175,7 +175,7 @@ final class PasswordResetFlowTest extends TestCase
         $after = $this->users->get($user->id());
         self::assertNotSame($before, $after->passwordHash()->value);
         self::assertTrue(
-            (new FakePasswordHasher())->verify($after->passwordHash(), self::NEW_PASSWORD),
+            new FakePasswordHasher()->verify($after->passwordHash(), self::NEW_PASSWORD),
             'What is stored must be the hash of what the person just chose.',
         );
 
@@ -256,7 +256,7 @@ final class PasswordResetFlowTest extends TestCase
         ($this->reset)(new ResetPassword($token->value, self::NEW_PASSWORD));
 
         self::assertTrue(
-            (new FakePasswordHasher())->verify($this->users->get($user->id())->passwordHash(), self::NEW_PASSWORD),
+            new FakePasswordHasher()->verify($this->users->get($user->id())->passwordHash(), self::NEW_PASSWORD),
         );
     }
 

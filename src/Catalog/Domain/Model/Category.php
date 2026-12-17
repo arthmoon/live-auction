@@ -70,7 +70,7 @@ final class Category
 
     public function isRoot(): bool
     {
-        return null === $this->parentId;
+        return !$this->parentId instanceof CategoryId;
     }
 
     public function canHaveChildren(): bool

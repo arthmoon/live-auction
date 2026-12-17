@@ -64,7 +64,7 @@ final class TwoFactorChallenge
      */
     public function consume(DateTimeImmutable $at): void
     {
-        if (null !== $this->consumedAt) {
+        if ($this->consumedAt instanceof DateTimeImmutable) {
             throw TwoFactorFailed::challengeSpent();
         }
 
@@ -82,7 +82,7 @@ final class TwoFactorChallenge
 
     public function isConsumed(): bool
     {
-        return null !== $this->consumedAt;
+        return $this->consumedAt instanceof DateTimeImmutable;
     }
 
     public function id(): TwoFactorChallengeId

@@ -22,6 +22,7 @@ use Symfony\Component\HttpKernel\Attribute\AsController;
 use Symfony\Component\Messenger\Exception\HandlerFailedException;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Messenger\Stamp\HandledStamp;
+use Symfony\Component\Messenger\Stamp\StampInterface;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 
@@ -53,7 +54,7 @@ final readonly class CategoryController
         $envelope = $this->queryBus->dispatch(new ListCategories());
         $handled = $envelope->last(HandledStamp::class);
 
-        if (null === $handled) {
+        if (!$handled instanceof StampInterface) {
             throw new LogicException('ListCategories must be handled by exactly one handler.');
         }
 
@@ -93,7 +94,7 @@ final readonly class CategoryController
         }
 
         $handled = $envelope->last(HandledStamp::class);
-        $id = null === $handled ? null : $handled->getResult();
+        $id = $handled?->getResult();
 
         if (!$id instanceof CategoryId) {
             throw new LogicException('CreateCategory must be handled by exactly one handler returning a CategoryId.');

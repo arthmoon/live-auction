@@ -24,7 +24,7 @@ final class MappingIsConsistentTest extends KernelTestCase
         $em = self::getContainer()->get(EntityManagerInterface::class);
         self::assertInstanceOf(EntityManagerInterface::class, $em);
 
-        $errors = (new SchemaValidator($em))->validateMapping();
+        $errors = new SchemaValidator($em)->validateMapping();
 
         self::assertSame([], $errors, $this->describe($errors));
     }

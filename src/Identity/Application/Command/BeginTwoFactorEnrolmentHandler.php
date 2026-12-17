@@ -30,7 +30,7 @@ final readonly class BeginTwoFactorEnrolmentHandler
 
         $existing = $this->twoFactors->findForUser($user->id());
 
-        if (null !== $existing) {
+        if ($existing instanceof TwoFactor) {
             // Changing phones goes through disabling first, which costs a code
             // or a recovery code. Letting enrolment quietly replace a confirmed
             // secret would mean anyone holding a live session could swap the

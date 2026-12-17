@@ -55,7 +55,7 @@ final class EmailVerification
      */
     public function consume(DateTimeImmutable $at): void
     {
-        if (null !== $this->consumedAt) {
+        if ($this->consumedAt instanceof DateTimeImmutable) {
             throw VerificationFailed::alreadyUsed();
         }
 
@@ -78,7 +78,7 @@ final class EmailVerification
 
     public function isConsumed(): bool
     {
-        return null !== $this->consumedAt;
+        return $this->consumedAt instanceof DateTimeImmutable;
     }
 
     public function id(): EmailVerificationId

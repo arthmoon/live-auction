@@ -33,7 +33,18 @@
         </testsuite>
     </testsuites>
 
-    <source ignoreSuppressionOfDeprecations="true">
+    <!--
+        failOnDeprecation stays on: a deprecation our own code triggers is a
+        library's next major arriving early, and silencing it means meeting it
+        later with less time.
+
+        ignoreIndirectDeprecations is the other half. Doctrine's bundle
+        registers our custom types through Type::addType, which the newer DBAL
+        deprecates — two vendors disagreeing with each other, in a call stack
+        our code is not part of. Failing on that is failing on something we
+        cannot act on, which teaches the suite to be ignored.
+    -->
+    <source ignoreSuppressionOfDeprecations="true" ignoreIndirectDeprecations="true">
         <include>
             <directory>src</directory>
         </include>

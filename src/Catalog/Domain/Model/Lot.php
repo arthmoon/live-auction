@@ -244,7 +244,7 @@ final class Lot extends AggregateRoot
             throw LotRejected::priceNotPositive();
         }
 
-        if (null === $reservePrice) {
+        if (!$reservePrice instanceof Money) {
             return;
         }
 

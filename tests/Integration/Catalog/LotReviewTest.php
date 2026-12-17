@@ -273,7 +273,7 @@ final class LotReviewTest extends WebTestCase
         $users = self::getContainer()->get(UserRepository::class);
         self::assertInstanceOf(UserRepository::class, $users);
 
-        if (null === $users->findByEmail(Email::fromString($email))) {
+        if (!$users->findByEmail(Email::fromString($email)) instanceof User) {
             $hasher = self::getContainer()->get(PasswordHasher::class);
             self::assertInstanceOf(PasswordHasher::class, $hasher);
 

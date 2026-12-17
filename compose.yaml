@@ -91,7 +91,36 @@ services:
     image: axllent/mailpit:latest
     ports: ["${MAILPIT_SMTP_PORT:-1025}:1025", "${MAILPIT_UI_PORT:-8025}:8025"]
 
+  # Stands in for the object store. In production this is S3-compatible
+  # storage from the hosting provider; the application only ever sees the S3
+  # API, so the difference is a DSN.
+  minio:
+    image: minio/minio:latest
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${S3_KEY:-auction}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET:-auction_secret}
+    volumes: ["minio:/data"]
+    ports: ["${MINIO_PORT:-9000}:9000", "${MINIO_UI_PORT:-9001}:9001"]
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # Creates the bucket and exits. A one-shot job rather than a line in a
+  # README: a bucket that only exists because someone remembered to make it is
+  # a bucket that will be missing on the next machine.
+  minio-init:
+    image: minio/mc:latest
+    depends_on:
+      minio: { condition: service_healthy }
+    environment:
+      MC_HOST_local: http://${S3_KEY:-auction}:${S3_SECRET:-auction_secret}@minio:9000
+    entrypoint: ["sh", "-c", "mc mb --ignore-existing local/${S3_BUCKET:-auction-media} && mc anonymous set download local/${S3_BUCKET:-auction-media}"]
+
 
 volumes:
   pgdata:
+  minio:
 

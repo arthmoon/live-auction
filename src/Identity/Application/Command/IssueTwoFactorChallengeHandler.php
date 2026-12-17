@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Identity\Application\Command;
 
 use App\Identity\Domain\Model\OneTimeToken;
+use App\Identity\Domain\Model\TwoFactor;
 use App\Identity\Domain\Model\TwoFactorChallenge;
 use App\Identity\Domain\Model\TwoFactorChallengeId;
 use App\Identity\Domain\Model\UserId;
@@ -39,7 +40,7 @@ final readonly class IssueTwoFactorChallengeHandler
 
         // An enrolment that was never confirmed protects nothing and must not
         // stand between anyone and their account.
-        if (null === $twoFactor || !$twoFactor->isConfirmed()) {
+        if (!$twoFactor instanceof TwoFactor || !$twoFactor->isConfirmed()) {
             return null;
         }
 
