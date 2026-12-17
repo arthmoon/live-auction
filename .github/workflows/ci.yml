@@ -105,7 +105,11 @@ jobs:
           REDIS_URL: redis://127.0.0.1:6379
 
       - name: Mutation testing
-        run: vendor/bin/infection --threads=max --no-progress --min-msi=85 --min-covered-msi=90
+        # Thresholds live in infection.json5 and nowhere else. Passing them here
+        # too meant CI enforced 85/90 while `make infection` enforced 95/100:
+        # two different definitions of "good enough", and the looser one was the
+        # one that could actually block a merge.
+        run: vendor/bin/infection --threads=max --no-progress
 
   environment:
     name: make init on a clean machine
