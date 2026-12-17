@@ -25,6 +25,12 @@
 
         <field name="recoveryCodes" type="identity_recovery_codes" column="recovery_codes" nullable="false"/>
 
+        <!-- The throttle. Consecutive wrong codes, and the moment the account
+             stops refusing them again; both reset the instant a code is
+             accepted. -->
+        <field name="failedAttempts" type="integer" column="failed_attempts" nullable="false"/>
+        <field name="lockedUntil" type="utc_datetime_immutable" column="locked_until" nullable="true"/>
+
         <unique-constraints>
             <!-- Unique, not merely indexed: TOTP is the only method, so a
                  second row would be a second phone nobody asked for. The

@@ -92,7 +92,7 @@ final class TwoFactorTest extends TestCase
     {
         foreach ([-1, 0, 1] as $drift) {
             $twoFactor = $this->enrolling();
-            $twoFactor->acceptStep(self::STEP + $drift, self::STEP);
+            $twoFactor->acceptStep(self::STEP + $drift, self::STEP, new DateTimeImmutable(self::AT));
 
             self::assertSame(self::STEP + $drift, $twoFactor->lastAcceptedStep());
         }
@@ -105,18 +105,18 @@ final class TwoFactorTest extends TestCase
         $this->expectException(TwoFactorFailed::class);
         $this->expectExceptionMessage('outside the accepted time window');
 
-        $twoFactor->acceptStep(self::STEP + 2, self::STEP);
+        $twoFactor->acceptStep(self::STEP + 2, self::STEP, new DateTimeImmutable(self::AT));
     }
 
     public function testACodeWorksOnlyOnce(): void
     {
         $twoFactor = $this->enrolling();
-        $twoFactor->acceptStep(self::STEP, self::STEP);
+        $twoFactor->acceptStep(self::STEP, self::STEP, new DateTimeImmutable(self::AT));
 
         $this->expectException(TwoFactorFailed::class);
         $this->expectExceptionMessage('already been accepted');
 
-        $twoFactor->acceptStep(self::STEP, self::STEP);
+        $twoFactor->acceptStep(self::STEP, self::STEP, new DateTimeImmutable(self::AT));
     }
 
     /**
@@ -127,23 +127,219 @@ final class TwoFactorTest extends TestCase
     public function testEveryStepUpToTheLastAcceptedOneIsSpent(): void
     {
         $twoFactor = $this->enrolling();
-        $twoFactor->acceptStep(self::STEP, self::STEP);
+        $twoFactor->acceptStep(self::STEP, self::STEP, new DateTimeImmutable(self::AT));
 
         $this->expectException(TwoFactorFailed::class);
         $this->expectExceptionMessage('already been accepted');
 
         // Still inside the window, and still older than what we have honoured.
-        $twoFactor->acceptStep(self::STEP - 1, self::STEP);
+        $twoFactor->acceptStep(self::STEP - 1, self::STEP, new DateTimeImmutable(self::AT));
     }
 
     public function testTheNextStepIsAcceptedAfterOneWasSpent(): void
     {
         $twoFactor = $this->enrolling();
-        $twoFactor->acceptStep(self::STEP, self::STEP);
+        $twoFactor->acceptStep(self::STEP, self::STEP, new DateTimeImmutable(self::AT));
 
-        $twoFactor->acceptStep(self::STEP + 1, self::STEP + 1);
+        $twoFactor->acceptStep(self::STEP + 1, self::STEP + 1, new DateTimeImmutable(self::AT));
 
         self::assertSame(self::STEP + 1, $twoFactor->lastAcceptedStep());
+    }
+
+    public function testAWrongCodeIsRefusedAndCounted(): void
+    {
+        $twoFactor = $this->confirmed();
+
+        try {
+            $twoFactor->acceptStep(null, self::STEP, new DateTimeImmutable(self::AT));
+            self::fail('A code that matched no step must be refused.');
+        } catch (TwoFactorFailed $e) {
+            self::assertSame(TwoFactorFailure::Code, $e->failure);
+
+            // The message, not only the bucket. "No such code" and "outside the
+            // window" are the same bucket by design, so a test that checked
+            // only the bucket would pass for either — and a missing throw here
+            // falls through to the window check, which is a different rule
+            // reaching the right answer by accident.
+            self::assertSame('The code does not match.', $e->getMessage());
+        }
+
+        self::assertSame(1, $twoFactor->failedAttempts());
+    }
+
+    /**
+     * Every way of being wrong counts, not only "no such code". Otherwise the
+     * cheapest path for someone grinding through codes is the one that happens
+     * to be counted least.
+     */
+    public function testEveryKindOfFailureCountsTowardsTheLockout(): void
+    {
+        $twoFactor = $this->enrolling();
+        $at = new DateTimeImmutable(self::AT);
+
+        $this->swallow(fn() => $twoFactor->acceptStep(null, self::STEP, $at));
+        $this->swallow(fn() => $twoFactor->acceptStep(self::STEP + 9, self::STEP, $at));
+
+        self::assertSame(2, $twoFactor->failedAttempts());
+    }
+
+    public function testFiveWrongCodesLockTheAccountForAQuarterOfAnHour(): void
+    {
+        $twoFactor = $this->confirmed();
+        $at = new DateTimeImmutable(self::AT);
+
+        for ($i = 0; $i < TwoFactor::MAX_FAILURES; ++$i) {
+            $this->swallow(fn() => $twoFactor->acceptStep(null, self::STEP, $at));
+        }
+
+        self::assertTrue($twoFactor->isLockedAt($at));
+        self::assertSame('2026-12-17T09:15:00+00:00', $twoFactor->lockedUntil()?->format(DATE_RFC3339));
+    }
+
+    /**
+     * Four is not five. A test that only checks the fifth attempt would pass
+     * for a rule that locked on the first.
+     */
+    public function testFourWrongCodesDoNotLockAnything(): void
+    {
+        $twoFactor = $this->confirmed();
+        $at = new DateTimeImmutable(self::AT);
+
+        for ($i = 0; $i < TwoFactor::MAX_FAILURES - 1; ++$i) {
+            $this->swallow(fn() => $twoFactor->acceptStep(null, self::STEP, $at));
+        }
+
+        self::assertFalse($twoFactor->isLockedAt($at));
+        self::assertSame(TwoFactor::MAX_FAILURES - 1, $twoFactor->failedAttempts());
+    }
+
+    public function testTheRightCodeForgetsTheWrongOnes(): void
+    {
+        $twoFactor = $this->confirmed();
+        $at = new DateTimeImmutable(self::AT);
+
+        $this->swallow(fn() => $twoFactor->acceptStep(null, self::STEP, $at));
+        $this->swallow(fn() => $twoFactor->acceptStep(null, self::STEP, $at));
+
+        $twoFactor->acceptStep(self::STEP + 1, self::STEP + 1, $at);
+
+        self::assertSame(0, $twoFactor->failedAttempts());
+    }
+
+    public function testALockedAccountRefusesEvenTheRightCode(): void
+    {
+        $twoFactor = $this->confirmed();
+        $at = new DateTimeImmutable(self::AT);
+
+        for ($i = 0; $i < TwoFactor::MAX_FAILURES; ++$i) {
+            $this->swallow(fn() => $twoFactor->acceptStep(null, self::STEP, $at));
+        }
+
+        try {
+            $twoFactor->acceptStep(self::STEP + 1, self::STEP + 1, $at);
+            self::fail('A locked account must not be opened by the right code either.');
+        } catch (TwoFactorFailed $e) {
+            self::assertSame(TwoFactorFailure::Throttled, $e->failure);
+        }
+    }
+
+    public function testTheLockLiftsByItself(): void
+    {
+        $twoFactor = $this->confirmed();
+        $at = new DateTimeImmutable(self::AT);
+
+        for ($i = 0; $i < TwoFactor::MAX_FAILURES; ++$i) {
+            $this->swallow(fn() => $twoFactor->acceptStep(null, self::STEP, $at));
+        }
+
+        $after = new DateTimeImmutable('2026-12-17T09:15:00+00:00');
+        self::assertFalse($twoFactor->isLockedAt($after), 'The instant the lock names is already free.');
+
+        $twoFactor->acceptStep(self::STEP + 1, self::STEP + 1, $after);
+
+        self::assertSame(self::STEP + 1, $twoFactor->lastAcceptedStep());
+    }
+
+    /**
+     * The counter resets with the lock. Carrying it over would mean the first
+     * wrong code after a lock expires locks the account again immediately.
+     */
+    public function testTheCounterStartsOverAfterALock(): void
+    {
+        $twoFactor = $this->confirmed();
+        $at = new DateTimeImmutable(self::AT);
+
+        for ($i = 0; $i < TwoFactor::MAX_FAILURES; ++$i) {
+            $this->swallow(fn() => $twoFactor->acceptStep(null, self::STEP, $at));
+        }
+
+        self::assertSame(0, $twoFactor->failedAttempts());
+
+        $after = new DateTimeImmutable('2026-12-17T09:20:00+00:00');
+        $this->swallow(fn() => $twoFactor->acceptStep(null, self::STEP, $after));
+
+        self::assertFalse($twoFactor->isLockedAt($after));
+        self::assertSame(1, $twoFactor->failedAttempts());
+    }
+
+    /**
+     * A recovery code is a credential of the same kind. Leaving this door
+     * unthrottled would simply move the grinding to it.
+     */
+    public function testAWrongRecoveryCodeCountsToo(): void
+    {
+        $twoFactor = $this->confirmed();
+        $at = new DateTimeImmutable(self::AT);
+
+        $this->swallow(fn() => $twoFactor->useRecoveryCode(RecoveryCode::generate(), $at));
+
+        self::assertSame(1, $twoFactor->failedAttempts());
+    }
+
+    public function testALockedAccountRefusesRecoveryCodesAsWell(): void
+    {
+        $codes = $this->ten();
+        self::assertCount(RecoveryCodes::COUNT, $codes);
+        $twoFactor = $this->confirmed($codes);
+        $at = new DateTimeImmutable(self::AT);
+
+        for ($i = 0; $i < TwoFactor::MAX_FAILURES; ++$i) {
+            $this->swallow(fn() => $twoFactor->acceptStep(null, self::STEP, $at));
+        }
+
+        try {
+            $twoFactor->useRecoveryCode($codes[0], $at);
+            self::fail('The lock has to cover every way in, or it covers nothing.');
+        } catch (TwoFactorFailed $e) {
+            self::assertSame(TwoFactorFailure::Throttled, $e->failure);
+        }
+    }
+
+    public function testANewListOfRecoveryCodesReplacesTheOldOneEntirely(): void
+    {
+        $codes = $this->ten();
+        self::assertCount(RecoveryCodes::COUNT, $codes);
+        $twoFactor = $this->confirmed($codes);
+        $twoFactor->useRecoveryCode($codes[0], new DateTimeImmutable(self::AT));
+
+        $replacement = $this->ten();
+        self::assertCount(RecoveryCodes::COUNT, $replacement);
+        $twoFactor->reissueRecoveryCodes($replacement);
+
+        // Spent entries go too: half a mailbox of old codes left alive beside a
+        // new list is the opposite of what asking for a new list means.
+        self::assertSame(10, $twoFactor->recoveryCodes()->total());
+        self::assertSame(10, $twoFactor->recoveryCodes()->remaining());
+        self::assertFalse($twoFactor->recoveryCodes()->hasUnused($codes[1]->hash()));
+        self::assertTrue($twoFactor->recoveryCodes()->hasUnused($replacement[0]->hash()));
+    }
+
+    public function testThereAreNoRecoveryCodesToReissueBeforeConfirmation(): void
+    {
+        $this->expectException(TwoFactorFailed::class);
+        $this->expectExceptionMessage('has not been confirmed');
+
+        $this->enrolling()->reissueRecoveryCodes($this->ten());
     }
 
     public function testARecoveryCodeIsSpentAndAnnounced(): void
@@ -189,6 +385,23 @@ final class TwoFactorTest extends TestCase
         self::assertSame(['userId' => $twoFactor->userId()->value], $event->payload());
     }
 
+    public function testAGoodRecoveryCodeForgetsTheWrongCodesToo(): void
+    {
+        $codes = $this->ten();
+        self::assertCount(RecoveryCodes::COUNT, $codes);
+        $twoFactor = $this->confirmed($codes);
+        $at = new DateTimeImmutable(self::AT);
+
+        $this->swallow(fn() => $twoFactor->acceptStep(null, self::STEP, $at));
+        $this->swallow(fn() => $twoFactor->acceptStep(null, self::STEP, $at));
+
+        $twoFactor->useRecoveryCode($codes[0], $at);
+
+        // Getting in is getting in. Leaving the counter standing would lock the
+        // account on the next few typos for no reason anyone could explain.
+        self::assertSame(0, $twoFactor->failedAttempts());
+    }
+
     public function testARecoveryCodeCannotBeSpentTwice(): void
     {
         $codes = $this->ten();
@@ -232,6 +445,22 @@ final class TwoFactorTest extends TestCase
         self::assertSame(TwoFactorFailure::State, TwoFactorFailed::notConfirmed()->failure);
         self::assertSame(TwoFactorFailure::State, TwoFactorFailed::alreadyConfirmed()->failure);
         self::assertSame(TwoFactorFailure::Policy, TwoFactorFailed::requiredByRole()->failure);
+    }
+
+    /**
+     * Runs something that is expected to fail, because these tests are about
+     * what the counter did and not about which exception came out.
+     *
+     * @param callable(): void $attempt
+     */
+    private function swallow(callable $attempt): void
+    {
+        try {
+            $attempt();
+            self::fail('This attempt was supposed to be refused.');
+        } catch (TwoFactorFailed) {
+            // Counted, which is what the caller asserts.
+        }
     }
 
     private function enrolling(): TwoFactor

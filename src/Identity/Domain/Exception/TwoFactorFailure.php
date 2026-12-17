@@ -27,4 +27,11 @@ enum TwoFactorFailure
 
     /** We will not do this, whatever the code says. Pointless to hide. */
     case Policy;
+
+    /**
+     * Too many wrong codes. Said plainly: the person who is locked out needs
+     * to know to wait rather than to keep trying, and whoever caused it
+     * already knows what they did.
+     */
+    case Throttled;
 }

@@ -34,17 +34,19 @@ final readonly class ConfirmTwoFactorEnrolmentHandler
         $now = $this->clock->now();
         $currentStep = intdiv($now->getTimestamp(), TwoFactor::STEP_SECONDS);
 
-        $step = $this->matchingStep($twoFactor, $command->code, $currentStep)
-            ?? throw TwoFactorFailed::badCode();
-
         $codes = [];
         for ($i = 0; $i < RecoveryCodes::COUNT; ++$i) {
             $codes[] = RecoveryCode::generate();
         }
 
-        $twoFactor->confirm($step, $currentStep, $codes, $now);
-
-        $this->twoFactors->save($twoFactor);
+        // Saved either way: a wrong code leaves a failure on the counter, and a
+        // throttle that forgets its failures when the request fails is not a
+        // throttle. The codes above are thrown away unread if confirm() refuses.
+        try {
+            $twoFactor->confirm($this->matchingStep($twoFactor, $command->code, $currentStep), $currentStep, $codes, $now);
+        } finally {
+            $this->twoFactors->save($twoFactor);
+        }
 
         return $codes;
     }

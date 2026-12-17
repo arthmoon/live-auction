@@ -52,16 +52,20 @@ final readonly class DisableTwoFactorHandler
         $currentStep = intdiv($now->getTimestamp(), TwoFactor::STEP_SECONDS);
 
         // Switching the second factor off is exactly what someone who has
-        // stolen a session wants to do, so it costs a code like everything else.
+        // stolen a session wants to do, so it costs a code like everything else
+        // — and a wrong one counts towards the lockout like everywhere else.
         $step = '' === $command->code
             ? null
             : $this->secrets->matchingStep($twoFactor->secret(), $command->code, $currentStep, TwoFactor::WINDOW);
 
-        if (null === $step) {
-            throw TwoFactorFailed::badCode();
+        try {
+            $twoFactor->acceptStep($step, $currentStep, $now);
+        } catch (TwoFactorFailed $failure) {
+            $this->twoFactors->save($twoFactor);
+
+            throw $failure;
         }
 
-        $twoFactor->acceptStep($step, $currentStep);
         $twoFactor->disable($now);
 
         $this->twoFactors->remove($twoFactor);

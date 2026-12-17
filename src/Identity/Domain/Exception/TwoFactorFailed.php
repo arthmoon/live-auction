@@ -64,4 +64,19 @@ final class TwoFactorFailed extends DomainException
     {
         return new self('This role may not switch its second factor off.', TwoFactorFailure::Policy);
     }
+
+    /**
+     * Unknown, expired and already spent, in one answer. The three are
+     * indistinguishable on purpose: a caller able to tell them apart could
+     * probe which challenges exist and how long they live.
+     */
+    public static function challengeSpent(): self
+    {
+        return new self('This sign-in attempt is no longer valid. Start again.', TwoFactorFailure::State);
+    }
+
+    public static function lockedOut(): self
+    {
+        return new self('Too many wrong codes. Try again later.', TwoFactorFailure::Throttled);
+    }
 }

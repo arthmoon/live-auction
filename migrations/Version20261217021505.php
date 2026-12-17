@@ -30,7 +30,9 @@ final class Version20261217021505 extends AbstractMigration
         //
         // No foreign key to identity_users, for the same reason as the other
         // two: a separate aggregate refers to a user by identity.
-        $this->addSql('CREATE TABLE identity_two_factors (user_id UUID NOT NULL, sealed_secret TEXT NOT NULL, confirmed_at TIMESTAMP(6) WITH TIME ZONE DEFAULT NULL, last_accepted_step INT DEFAULT NULL, recovery_codes JSON NOT NULL, id UUID NOT NULL, PRIMARY KEY (id))');
+        // failed_attempts and locked_until are the throttle: consecutive wrong
+        // codes, and the moment the account stops refusing them again.
+        $this->addSql('CREATE TABLE identity_two_factors (user_id UUID NOT NULL, sealed_secret TEXT NOT NULL, confirmed_at TIMESTAMP(6) WITH TIME ZONE DEFAULT NULL, last_accepted_step INT DEFAULT NULL, recovery_codes JSON NOT NULL, failed_attempts INT NOT NULL, locked_until TIMESTAMP(6) WITH TIME ZONE DEFAULT NULL, id UUID NOT NULL, PRIMARY KEY (id))');
 
         // Unique, not merely indexed: TOTP is the only method, so a second row
         // would be a second phone nobody asked for.

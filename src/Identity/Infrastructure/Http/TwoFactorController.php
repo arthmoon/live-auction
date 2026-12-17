@@ -141,6 +141,14 @@ final class TwoFactorController
                 'Not allowed',
                 $cause->getMessage(),
             ),
+            // Said plainly, and with the status that means it: someone locked
+            // out needs to know to wait rather than to keep trying, and
+            // whoever caused it already knows what they did.
+            TwoFactorFailure::Throttled => $this->problem(
+                Response::HTTP_TOO_MANY_REQUESTS,
+                'Too many attempts',
+                $cause->getMessage(),
+            ),
         };
     }
 
