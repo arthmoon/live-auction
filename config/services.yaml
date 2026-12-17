@@ -80,7 +80,7 @@ services:
     # signature covers the Host header, so a URL signed against the compose
     # service name and rewritten afterwards is a URL the store rejects.
     #
-    # pathStyleEndpoint because MinIO answers at /bucket/key rather than at a
+    # pathStyleEndpoint because Garage answers at /bucket/key rather than at a
     # bucket-shaped hostname, and so does every S3-compatible store that is
     # not AWS itself.
     catalog.s3.public:
@@ -110,5 +110,4 @@ services:
             $publicClient: '@catalog.s3.public'
             $internalClient: '@catalog.s3.internal'
             $bucket: '%env(string:S3_BUCKET)%'
-            $publicEndpoint: '%env(string:S3_PUBLIC_ENDPOINT)%'
             $uploadTtl: '%env(string:S3_UPLOAD_TTL)%'

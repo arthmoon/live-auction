@@ -94,33 +94,43 @@ services:
   # Stands in for the object store. In production this is S3-compatible
   # storage from the hosting provider; the application only ever sees the S3
   # API, so the difference is a DSN.
-  minio:
-    image: minio/minio:latest
-    command: ["server", "/data", "--console-address", ":9001"]
+  # Object storage, S3-compatible.
+  #
+  # This was MinIO until December 2026, when it stopped being installable:
+  # the images were deleted from Docker Hub, quay.io began refusing anonymous
+  # pulls, and the project itself was archived in April 2026 with a known CVE
+  # in the last free release. A dependency nobody can download is not a
+  # dependency, whatever is written in the file.
+  #
+  # Garage is maintained, AGPL, and shaped like our deployment: a few cheap
+  # machines rather than a cluster. It implements what the upload path
+  # actually uses — SigV4, presigned URLs, path-style addressing.
+  garage:
+    image: dxflrs/garage:v2.6.0
+    # --single-node skips the cluster layout dance; --default-bucket creates
+    # the key and the bucket from the environment below, which is the whole
+    # of what the minio-init one-shot used to do.
+    command: ["/garage", "server", "--single-node", "--default-bucket"]
     environment:
-      MINIO_ROOT_USER: ${S3_KEY:-auction}
-      MINIO_ROOT_PASSWORD: ${S3_SECRET:-auction_secret}
-    volumes: ["minio:/data"]
-    ports: ["${MINIO_PORT:-9000}:9000", "${MINIO_UI_PORT:-9001}:9001"]
+      GARAGE_RPC_SECRET: ${GARAGE_RPC_SECRET:-0c1a2b3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f9}
+      GARAGE_DEFAULT_ACCESS_KEY: ${S3_KEY:-auctionmedia}
+      GARAGE_DEFAULT_SECRET_KEY: ${S3_SECRET:-auction_secret_dev}
+      GARAGE_DEFAULT_BUCKET: ${S3_BUCKET:-auction-media}
+    volumes:
+      - ./docker/garage/garage.toml:/etc/garage.toml:ro
+      - garage_meta:/var/lib/garage/meta
+      - garage_data:/var/lib/garage/data
+    ports: ["${S3_PORT:-3900}:3900"]
+    # The image is built FROM scratch: no shell, no wget, so the check has to
+    # be the one binary that is in there.
     healthcheck:
-      test: ["CMD", "mc", "ready", "local"]
+      test: ["CMD", "/garage", "status"]
       interval: 5s
       timeout: 3s
       retries: 20
 
-  # Creates the bucket and exits. A one-shot job rather than a line in a
-  # README: a bucket that only exists because someone remembered to make it is
-  # a bucket that will be missing on the next machine.
-  minio-init:
-    image: minio/mc:latest
-    depends_on:
-      minio: { condition: service_healthy }
-    environment:
-      MC_HOST_local: http://${S3_KEY:-auction}:${S3_SECRET:-auction_secret}@minio:9000
-    entrypoint: ["sh", "-c", "mc mb --ignore-existing local/${S3_BUCKET:-auction-media} && mc anonymous set download local/${S3_BUCKET:-auction-media}"]
-
-
 volumes:
   pgdata:
-  minio:
+  garage_meta:
+  garage_data:
 

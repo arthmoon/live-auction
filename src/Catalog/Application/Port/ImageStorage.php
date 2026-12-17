@@ -34,11 +34,4 @@ interface ImageStorage
      * paying to store someone else's problem.
      */
     public function delete(ObjectKey $key): void;
-
-    /**
-     * Where a browser reads the object. Not the endpoint the application uses:
-     * inside a compose network the store answers to a name that means nothing
-     * outside it.
-     */
-    public function publicUrl(ObjectKey $key): string;
 }

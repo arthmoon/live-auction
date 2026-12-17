@@ -20,3 +20,4 @@
 | [0012](0012-two-factor-totp.md) | Второй фактор: TOTP, запечатанный секрет, три степени откровенности | Accepted |
 | [0013](0013-two-step-sign-in.md) | Вход в два шага: непрозрачный challenge, пять попыток на аккаунт | Accepted |
 | [0014](0014-server-rendered-pages-one-island.md) | Страницы рендерит Symfony, островом остаётся комната аукциона | Accepted |
+| [0015](0015-object-storage-garage.md) | Хранилище объектов — Garage: MinIO перестал скачиваться | Accepted |

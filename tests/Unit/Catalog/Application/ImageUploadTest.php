@@ -109,8 +109,10 @@ final class ImageUploadTest extends TestCase
     }
 
     /**
-     * The signature covers the content type, so the store itself refuses a PUT
-     * that arrives claiming something else.
+     * The ticket states the type the browser is expected to send, so the
+     * object carries the right metadata and the extension matches. It is not
+     * a guarantee: the store accepts a PUT that declares something else, and
+     * catching that is the validator's job.
      */
     public function testTheTicketPinsTheContentType(): void
     {

@@ -18,7 +18,7 @@ use DateInterval;
 use Psr\Clock\ClockInterface;
 
 /**
- * MinIO locally, provider storage in production. The application only ever
+ * Garage locally, provider storage in production. The application only ever
  * speaks S3, so the difference is a DSN.
  *
  * The client here is configured with the *public* endpoint — the host a
@@ -38,7 +38,6 @@ final readonly class S3ImageStorage implements ImageStorage
         private S3Client $internalClient,
         private ClockInterface $clock,
         private string $bucket,
-        private string $publicEndpoint,
         private string $uploadTtl,
     ) {}
 
@@ -49,9 +48,11 @@ final readonly class S3ImageStorage implements ImageStorage
         $request = new PutObjectRequest([
             'Bucket' => $this->bucket,
             'Key' => $key->value,
-            // Signed in, so the store itself refuses a PUT that arrives
-            // claiming something else. The check happens where the bytes land
-            // rather than where we hope they land.
+            // Part of the signed request, and that is all we can say: Garage
+            // was measured accepting a PUT that declared a different type
+            // (17.12.2026). So this records our intent and sets the metadata
+            // on the object; it does not stop a liar. The validator does,
+            // because it opens the file.
             'ContentType' => $type->value,
         ]);
 
@@ -102,10 +103,5 @@ final readonly class S3ImageStorage implements ImageStorage
             'Bucket' => $this->bucket,
             'Key' => $key->value,
         ]));
-    }
-
-    public function publicUrl(ObjectKey $key): string
-    {
-        return \sprintf('%s/%s/%s', rtrim($this->publicEndpoint, '/'), $this->bucket, $key->value);
     }
 }

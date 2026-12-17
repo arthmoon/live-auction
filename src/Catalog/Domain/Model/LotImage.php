@@ -117,9 +117,9 @@ final class LotImage
             return ImageRefusal::NotAnImage;
         }
 
-        // What the upload claimed, against what the bytes are. The store
-        // enforced the Content-Type header; nothing until now opened the file
-        // to see whether that header was true.
+        // What the upload claimed, against what the bytes are. The claim was
+        // made in the presigned request and the store does not verify it, so
+        // this line is the only place the two are ever compared.
         if ($probed->type !== $this->type) {
             return ImageRefusal::TypeMismatch;
         }

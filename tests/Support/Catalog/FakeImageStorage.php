@@ -63,9 +63,4 @@ final class FakeImageStorage implements ImageStorage
     {
         return isset($this->stored[$key->value]);
     }
-
-    public function publicUrl(ObjectKey $key): string
-    {
-        return 'https://storage.test/' . $key->value;
-    }
 }

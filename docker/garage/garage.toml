@@ -1,0 +1,22 @@
+# Single node, one replica, SQLite. Enough for a laptop and for CI; a real
+# deployment gets its own file with three nodes and a real replication factor.
+#
+# No secret lives here. rpc_secret arrives as GARAGE_RPC_SECRET, which also
+# keeps Garage from refusing to start because a file mounted out of a git
+# checkout is world-readable.
+replication_factor = 1
+metadata_dir = "/var/lib/garage/meta"
+data_dir = "/var/lib/garage/data"
+db_engine = "sqlite"
+
+rpc_bind_addr = "[::]:3901"
+rpc_public_addr = "127.0.0.1:3901"
+
+[s3_api]
+# Part of every SigV4 signature, so S3_REGION has to say the same word.
+s3_region = "garage"
+api_bind_addr = "[::]:3900"
+root_domain = ".s3.garage.localhost"
+
+[admin]
+api_bind_addr = "[::]:3903"
