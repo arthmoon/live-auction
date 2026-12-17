@@ -92,6 +92,10 @@ db: ## Run migrations and create transport tables, on dev and test databases
 	fi
 	$(RUND) php bin/console messenger:setup-transports
 
+.PHONY: migration
+migration: ## Generate a migration from the gap between the mapping and the database
+	$(RUND) php bin/console doctrine:migrations:diff --no-interaction
+
 .PHONY: db-validate
 db-validate: ## Assert the database matches the mapping — no silent schema drift
 	$(RUND) php bin/console doctrine:schema:validate

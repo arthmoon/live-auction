@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Identity\Domain\Model;
 
 use App\Identity\Domain\Event\EmailVerified;
+use App\Identity\Domain\Event\PasswordChanged;
 use App\Identity\Domain\Event\UserRegistered;
 use App\Shared\Domain\Aggregate\AggregateRoot;
 use DateTimeImmutable;
@@ -77,10 +78,29 @@ final class User extends AggregateRoot
     /**
      * Rehashing happens when the hasher's cost parameters move on. The domain
      * does not decide when that is — it only accepts the new hash.
+     *
+     * Deliberately silent: the credential did not change, only its encoding.
+     * An event here would tell every subscriber that the password was changed
+     * every time someone signs in after a cost bump.
      */
     public function replacePasswordHash(HashedPassword $hash): void
     {
         $this->passwordHash = $hash;
+    }
+
+    /**
+     * The credential itself changes — through a reset link, or later through
+     * "change my password" while signed in.
+     *
+     * Not idempotent, unlike confirmEmail: setting the same password twice is
+     * two decisions by the person, and anything watching for credential changes
+     * (notify the owner, end other sessions) must see both.
+     */
+    public function changePassword(HashedPassword $hash, DateTimeImmutable $at): void
+    {
+        $this->passwordHash = $hash;
+
+        $this->recordThat(new PasswordChanged($this->id->value, $at));
     }
 
     public function confirmEmail(DateTimeImmutable $at): void

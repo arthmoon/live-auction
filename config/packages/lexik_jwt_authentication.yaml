@@ -2,3 +2,12 @@ lexik_jwt_authentication:
     secret_key: '%env(resolve:JWT_SECRET_KEY)%'
     public_key: '%env(resolve:JWT_PUBLIC_KEY)%'
     pass_phrase: '%env(JWT_PASSPHRASE)%'
+
+    # One hour, stated rather than inherited from the bundle's default.
+    #
+    # This number is the length of one known hole: a token issued before a
+    # password reset keeps working until it expires, because a stateless JWT
+    # cannot be revoked. Until refresh tokens arrive, the TTL *is* the
+    # revocation policy, so it belongs in the file where someone would look for
+    # it. See docs/adr/0011.
+    token_ttl: 3600

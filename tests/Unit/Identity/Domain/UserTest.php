@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Unit\Identity\Domain;
 
 use App\Identity\Domain\Event\EmailVerified;
+use App\Identity\Domain\Event\PasswordChanged;
 use App\Identity\Domain\Event\UserRegistered;
 use App\Identity\Domain\Model\Email;
 use App\Identity\Domain\Model\HashedPassword;
@@ -20,6 +21,7 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(User::class)]
 #[CoversClass(UserRegistered::class)]
 #[CoversClass(EmailVerified::class)]
+#[CoversClass(PasswordChanged::class)]
 final class UserTest extends TestCase
 {
     private const string AT = '2026-12-16T09:00:00+00:00';
@@ -129,12 +131,57 @@ final class UserTest extends TestCase
     {
         $user = $this->register();
         $before = $user->status();
+        $user->releaseEvents();
 
         $user->replacePasswordHash(HashedPassword::fromHash('$2y$13$newer'));
 
         self::assertSame('$2y$13$newer', $user->passwordHash()->value);
         self::assertSame($before, $user->status());
+
+        // A rehash is the same credential in a newer encoding. An event here
+        // would announce a password change every time someone signs in after a
+        // cost bump, and anything listening for a real one would learn to
+        // ignore it.
+        self::assertSame([], $user->releaseEvents());
     }
+
+    public function testChangingThePasswordIsAnnounced(): void
+    {
+        $user = $this->register();
+        $user->releaseEvents();
+
+        $user->changePassword(HashedPassword::fromHash('$2y$13$chosen'), new DateTimeImmutable(self::LATER));
+
+        self::assertSame('$2y$13$chosen', $user->passwordHash()->value);
+
+        $events = $user->releaseEvents();
+        self::assertCount(1, $events);
+        $event = $events[0];
+
+        self::assertInstanceOf(PasswordChanged::class, $event);
+        self::assertSame('identity.password_changed', $event::eventName());
+        self::assertSame($user->id()->value, $event->aggregateId());
+        self::assertSame(self::LATER, $event->occurredAt()->format(DATE_RFC3339));
+        self::assertSame(['userId' => $user->id()->value], $event->payload());
+    }
+
+    /**
+     * Not idempotent, unlike confirming an address: choosing the same password
+     * twice is two decisions, and anything watching credentials — notify the
+     * owner, end other sessions — has to see both.
+     */
+    public function testChoosingTheSamePasswordAgainIsStillAChange(): void
+    {
+        $user = $this->register();
+        $user->releaseEvents();
+        $same = HashedPassword::fromHash('$2y$13$chosen');
+
+        $user->changePassword($same, new DateTimeImmutable(self::AT));
+        $user->changePassword($same, new DateTimeImmutable(self::LATER));
+
+        self::assertCount(2, $user->releaseEvents());
+    }
+
 
     private function register(): User
     {

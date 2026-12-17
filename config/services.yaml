@@ -30,8 +30,18 @@ services:
     App\Identity\Application\Port\PasswordHasher: '@App\Identity\Infrastructure\Security\SymfonyPasswordHasher'
     App\Identity\Domain\Repository\EmailVerificationRepository: '@App\Identity\Infrastructure\Persistence\Doctrine\DoctrineEmailVerificationRepository'
     App\Identity\Application\Port\VerificationMailer: '@App\Identity\Infrastructure\Mailer\SymfonyVerificationMailer'
+    App\Identity\Domain\Repository\PasswordResetRepository: '@App\Identity\Infrastructure\Persistence\Doctrine\DoctrinePasswordResetRepository'
+    App\Identity\Application\Port\PasswordResetMailer: '@App\Identity\Infrastructure\Mailer\SymfonyPasswordResetMailer'
 
+    # Both mailers need the same two scalars: where the frontend lives and who
+    # the mail comes from. Named here rather than bound globally, so adding a
+    # service that happens to take a $sender does not silently inherit ours.
     App\Identity\Infrastructure\Mailer\SymfonyVerificationMailer:
+        arguments:
+            $frontendUrl: '%env(string:APP_FRONTEND_URL)%'
+            $sender: '%env(string:MAILER_SENDER)%'
+
+    App\Identity\Infrastructure\Mailer\SymfonyPasswordResetMailer:
         arguments:
             $frontendUrl: '%env(string:APP_FRONTEND_URL)%'
             $sender: '%env(string:MAILER_SENDER)%'

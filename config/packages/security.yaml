@@ -42,6 +42,10 @@ security:
         - { path: ^/api/login$, roles: PUBLIC_ACCESS }
         # Followed by someone who, by definition, cannot sign in yet.
         - { path: ^/api/verification/confirm$, roles: PUBLIC_ACCESS }
+        # Same for both halves of a password reset: whoever needs them is
+        # precisely whoever cannot authenticate.
+        - { path: ^/api/password/forgot$, roles: PUBLIC_ACCESS }
+        - { path: ^/api/password/reset$, roles: PUBLIC_ACCESS }
         - { path: ^/api, roles: IS_AUTHENTICATED_FULLY }
 
 when@test:
