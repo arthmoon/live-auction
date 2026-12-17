@@ -152,8 +152,13 @@ cs-fix: ## Fix code style
 # Everything the tools can repair without a decision from anyone. Run this
 # before qa: a round trip spent on an unused import is a round trip wasted,
 # and qa deliberately runs the *checking* forms so that it still mirrors CI.
+#
+# Rector first, style second, and not the other way round. Rector rewrites
+# code and leaves the result in whatever shape its printer produces — a new
+# import lands at the top of the list rather than in order — so the style pass
+# has to be the one that runs last.
 .PHONY: fix
-fix: cs-fix rector-fix ## Apply every automatic fix (style, then Rector)
+fix: rector-fix cs-fix ## Apply every automatic fix (Rector, then style)
 
 .PHONY: rector
 rector: ## Preview automated refactorings
