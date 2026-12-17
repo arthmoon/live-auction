@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Identity\Infrastructure\Security;
 
 use App\Identity\Domain\Model\User;
+use App\Shared\Contract\Identity\AuthenticatedUser;
 use Deprecated;
 use Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface;
 use Symfony\Component\Security\Core\User\UserInterface;
@@ -23,7 +24,7 @@ use Symfony\Component\Security\Core\User\UserInterface;
  * been authenticated can address the aggregate without a second lookup by
  * email.
  */
-final readonly class SecurityUser implements UserInterface, PasswordAuthenticatedUserInterface
+final readonly class SecurityUser implements AuthenticatedUser, PasswordAuthenticatedUserInterface, UserInterface
 {
     /**
      * @param non-empty-string $email
@@ -36,6 +37,16 @@ final readonly class SecurityUser implements UserInterface, PasswordAuthenticate
         private array $roles,
         public bool $canBid,
     ) {}
+
+    /**
+     * The one thing other contexts may ask. Deliberately not getUserIdentifier():
+     * that is the email, because the firewall and the JWT agree on it, and an
+     * address can change while an id cannot.
+     */
+    public function id(): string
+    {
+        return $this->userId;
+    }
 
     public static function fromDomain(User $user): self
     {

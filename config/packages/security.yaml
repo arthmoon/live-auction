@@ -54,7 +54,11 @@ security:
         # Reading the catalogue needs no account — a catalogue nobody can see
         # is not a catalogue. Writing to it falls through to the rule below and
         # then to #[IsGranted('ROLE_ADMIN')] on the route itself.
-        - { path: ^/api/catalog/, roles: PUBLIC_ACCESS, methods: [GET] }
+        # Reading categories is public. The lot endpoints under /api/catalog
+        # are not: "mine" and the review queue both answer differently
+        # depending on who is asking, and #[IsGranted] on each route says which
+        # role that is.
+        - { path: ^/api/catalog/categories, roles: PUBLIC_ACCESS, methods: [GET] }
         - { path: ^/api, roles: IS_AUTHENTICATED_FULLY }
 
 when@test:
