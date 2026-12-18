@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    See Identity's User.orm.xml for why the mapping is XML and why the file is
+    named after the class with the prefix stripped.
+-->
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping
+                                      https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+
+    <entity name="App\Auction\Domain\Model\Auction" table="auctions" repository-class="App\Auction\Infrastructure\Persistence\Doctrine\DoctrineAuctionRepository">
+
+        <id name="id" type="auction_id" column="id">
+            <generator strategy="NONE"/>
+        </id>
+
+        <!-- The lot is referenced by identity and lives in another context
+             entirely. The type is this context's own, so a row read here
+             comes back as Auction's LotId and not Catalog's. -->
+        <field name="lotId" type="auction_lot_id" column="lot_id" nullable="false"/>
+
+        <!-- Two columns rather than one Schedule, because the sweeper asks
+             the database which auctions have run out of time, and a question
+             like that has to be answerable in SQL. ends_at also moves. -->
+        <field name="startsAt" type="utc_datetime_immutable" column="starts_at" nullable="false"/>
+        <field name="endsAt" type="utc_datetime_immutable" column="ends_at" nullable="false"/>
+
+        <!-- One column, because nothing queries it: no report asks for
+             auctions whose window is longer than a minute. Two nullable
+             columns would allow a half-set state that every read would have
+             to defend against, with a branch no test could reach. -->
+        <field name="softClose" type="auction_soft_close" column="soft_close" nullable="true"/>
+
+        <field name="status" type="string" length="16" column="status" nullable="false" enum-type="App\Auction\Domain\Model\AuctionStatus"/>
+
+        <field name="scheduledAt" type="utc_datetime_immutable" column="scheduled_at" nullable="false"/>
+        <field name="startedAt" type="utc_datetime_immutable" column="started_at" nullable="true"/>
+        <field name="closedAt" type="utc_datetime_immutable" column="closed_at" nullable="true"/>
+
+        <indexes>
+            <!-- Both sweepers: what is due to open, and what has run out of
+                 time. Status first, because it is the selective half. -->
+            <index name="idx_auctions_due" columns="status,starts_at"/>
+            <index name="idx_auctions_ending" columns="status,ends_at"/>
+            <!-- One lot is sold once at a time; the catalogue page asks for
+                 the auction of a lot. -->
+            <index name="idx_auctions_lot" columns="lot_id"/>
+        </indexes>
+
+    </entity>
+
+</doctrine-mapping>

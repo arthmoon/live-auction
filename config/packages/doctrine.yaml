@@ -44,6 +44,9 @@ doctrine:
             catalog_rejection_reason: App\Catalog\Infrastructure\Persistence\Doctrine\Type\RejectionReasonType
             catalog_lot_image_id: App\Catalog\Infrastructure\Persistence\Doctrine\Type\LotImageIdType
             catalog_object_key: App\Catalog\Infrastructure\Persistence\Doctrine\Type\ObjectKeyType
+            auction_id: App\Auction\Infrastructure\Persistence\Doctrine\Type\AuctionIdType
+            auction_lot_id: App\Auction\Infrastructure\Persistence\Doctrine\Type\AuctionLotIdType
+            auction_soft_close: App\Auction\Infrastructure\Persistence\Doctrine\Type\SoftCloseRuleType
 
     orm:
         auto_generate_proxy_classes: '%kernel.debug%'
@@ -75,6 +78,13 @@ doctrine:
                 dir: '%kernel.project_dir%/src/Catalog/Infrastructure/Persistence/Doctrine/mapping'
                 prefix: 'App\Catalog\Domain\Model'
                 alias: Catalog
+
+            Auction:
+                type: xml
+                is_bundle: false
+                dir: '%kernel.project_dir%/src/Auction/Infrastructure/Persistence/Doctrine/mapping'
+                prefix: 'App\Auction\Domain\Model'
+                alias: Auction
 
 when@test:
     doctrine:

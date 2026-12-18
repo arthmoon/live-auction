@@ -5,14 +5,16 @@ declare(strict_types=1);
 namespace App\Auction\Domain\Model;
 
 use App\Auction\Domain\Exception\AuctionRejected;
-use DateInterval;
 use DateTimeImmutable;
 
 /**
- * When an auction runs. Two instants and the rules about the gap between them.
+ * When an auction is to run: two instants and the rules about the gap.
  *
- * The end moves: soft-close pushes it, and that is the whole reason this is a
- * value object the aggregate replaces rather than two fields it edits.
+ * It is what a caller hands in, not what the aggregate keeps. Inside, the two
+ * instants are plain columns — the sweeper asks the database for auctions
+ * whose end has passed, and a question like that has to be answerable in SQL.
+ * The end also moves, and a validated pair whose end can change is a pair
+ * whose validation stopped meaning anything.
  */
 final readonly class Schedule
 {
@@ -43,35 +45,5 @@ final readonly class Schedule
         }
 
         return new self($startsAt, $endsAt);
-    }
-
-    /**
-     * The same auction, running a little longer.
-     *
-     * No maximum is enforced here on purpose. MAXIMUM_SECONDS limits what a
-     * curator may schedule; a chain of last-second bids is bidders deciding
-     * how long they want to go on, and cutting them off at an arbitrary
-     * ceiling would hand the lot to whoever bid when the clock ran out of
-     * permission rather than to whoever bid highest.
-     */
-    public function endingAt(DateTimeImmutable $endsAt): self
-    {
-        return new self($this->startsAt, $endsAt);
-    }
-
-    public function hasStartedBy(DateTimeImmutable $at): bool
-    {
-        return $at >= $this->startsAt;
-    }
-
-    public function hasEndedBy(DateTimeImmutable $at): bool
-    {
-        return $at >= $this->endsAt;
-    }
-
-    public function isWithinLast(int $seconds, DateTimeImmutable $at): bool
-    {
-        return !$this->hasEndedBy($at)
-            && $at >= $this->endsAt->sub(new DateInterval(\sprintf('PT%dS', $seconds)));
     }
 }

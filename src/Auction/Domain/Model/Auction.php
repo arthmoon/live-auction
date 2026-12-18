@@ -30,7 +30,8 @@ final class Auction extends AggregateRoot
     private function __construct(
         private readonly AuctionId $id,
         private readonly LotId $lotId,
-        private Schedule $schedule,
+        private readonly DateTimeImmutable $startsAt,
+        private DateTimeImmutable $endsAt,
         private readonly ?SoftCloseRule $softClose,
         private AuctionStatus $status,
         private readonly DateTimeImmutable $scheduledAt,
@@ -50,14 +51,15 @@ final class Auction extends AggregateRoot
     ): self {
         // An auction that begins before it is announced is an auction nobody
         // could have come to.
-        if ($schedule->hasStartedBy($at)) {
+        if ($at >= $schedule->startsAt) {
             throw AuctionRejected::startsInThePast();
         }
 
         $auction = new self(
             $id,
             $lotId,
-            $schedule,
+            $schedule->startsAt,
+            $schedule->endsAt,
             $softClose,
             AuctionStatus::Scheduled,
             $at,
@@ -92,7 +94,7 @@ final class Auction extends AggregateRoot
             return;
         }
 
-        if (!$this->schedule->hasStartedBy($at)) {
+        if (!$this->hasStartedBy($at)) {
             throw AuctionRejected::notYetDueToStart();
         }
 
@@ -102,7 +104,7 @@ final class Auction extends AggregateRoot
         $this->recordThat(new AuctionStarted(
             $this->id->value,
             $this->lotId->value,
-            $this->schedule->endsAt,
+            $this->endsAt,
             $at,
         ));
     }
@@ -126,7 +128,7 @@ final class Auction extends AggregateRoot
             return;
         }
 
-        if (!$this->schedule->hasEndedBy($at)) {
+        if (!$this->hasEndedBy($at)) {
             return;
         }
 
@@ -152,18 +154,18 @@ final class Auction extends AggregateRoot
             throw AuctionRejected::notLive($this->status);
         }
 
-        if ($this->schedule->hasEndedBy($bidAt)) {
+        if ($this->hasEndedBy($bidAt)) {
             throw AuctionRejected::alreadyOver();
         }
 
-        $extended = $this->softClose?->appliedTo($this->schedule->endsAt, $bidAt);
+        $extended = $this->softClose?->appliedTo($this->endsAt, $bidAt);
 
         if (!$extended instanceof DateTimeImmutable) {
             return;
         }
 
-        $previous = $this->schedule->endsAt;
-        $this->schedule = $this->schedule->endingAt($extended);
+        $previous = $this->endsAt;
+        $this->endsAt = $extended;
 
         $this->recordThat(new AuctionExtended($this->id->value, $previous, $extended, $bidAt));
     }
@@ -176,12 +178,13 @@ final class Auction extends AggregateRoot
     {
         return AuctionStatus::Live === $this->status
             && $this->softClose instanceof SoftCloseRule
-            && $this->schedule->isWithinLast($this->softClose->windowSeconds, $at);
+            && $at >= $this->softClose->windowOpensAt($this->endsAt)
+            && !$this->hasEndedBy($at);
     }
 
     public function isTakingBids(DateTimeImmutable $at): bool
     {
-        return AuctionStatus::Live === $this->status && !$this->schedule->hasEndedBy($at);
+        return AuctionStatus::Live === $this->status && !$this->hasEndedBy($at);
     }
 
     public function id(): AuctionId
@@ -201,17 +204,27 @@ final class Auction extends AggregateRoot
 
     public function startsAt(): DateTimeImmutable
     {
-        return $this->schedule->startsAt;
+        return $this->startsAt;
     }
 
     public function endsAt(): DateTimeImmutable
     {
-        return $this->schedule->endsAt;
+        return $this->endsAt;
     }
 
     public function softClose(): ?SoftCloseRule
     {
         return $this->softClose;
+    }
+
+    private function hasStartedBy(DateTimeImmutable $at): bool
+    {
+        return $at >= $this->startsAt;
+    }
+
+    private function hasEndedBy(DateTimeImmutable $at): bool
+    {
+        return $at >= $this->endsAt;
     }
 
     public function scheduledAt(): DateTimeImmutable

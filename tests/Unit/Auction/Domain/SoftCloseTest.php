@@ -12,6 +12,7 @@ use App\Auction\Domain\Model\LotId;
 use App\Auction\Domain\Model\Schedule;
 use App\Auction\Domain\Model\SoftCloseRule;
 use DateTimeImmutable;
+use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -271,23 +272,73 @@ final class SoftCloseTest extends TestCase
     }
 
     /**
-     * Moving the end leaves the start where it was. Soft-close lengthens an
-     * auction; it does not reschedule one.
-     */
-    public function testMovingTheEndKeepsTheStart(): void
-    {
-        $moved = Schedule::from($this->at(self::OPENS), $this->at(self::ENDS))
-            ->endingAt($this->at('2026-12-18T13:30:00.000+00:00'));
-
-        self::assertSame(self::OPENS, $moved->startsAt->format(DATE_RFC3339_EXTENDED));
-        self::assertSame('2026-12-18T13:30:00.000+00:00', $moved->endsAt->format(DATE_RFC3339_EXTENDED));
-    }
-
-    /**
      * Named rather than defaulted. A helper taking `?SoftCloseRule $rule = null`
      * and falling back with `??` cannot express "no soft-close" at all: the
      * absence of an argument and the argument null are the same value.
      */
+    /**
+     * The rule reaches the database as one value, so the writing and the
+     * reading of that value are domain behaviour and are tested here. Through
+     * Doctrine alone they would be covered only by an integration test, which
+     * says whether the mapping works and nothing about what the format is.
+     */
+    public function testARuleIsWrittenAsOneValueAndReadBackAsItself(): void
+    {
+        $rule = SoftCloseRule::of(60, 90);
+
+        self::assertSame('60:90', (string) $rule);
+
+        $read = SoftCloseRule::fromString((string) $rule);
+
+        self::assertSame(60, $read->windowSeconds);
+        self::assertSame(90, $read->extensionSeconds);
+    }
+
+    /**
+     * A value object that validates on the way in has to validate on the way
+     * out: a row edited by hand must not come back as an object whose
+     * invariants never ran.
+     */
+    #[DataProvider('notRules')]
+    public function testWhatIsNotAStoredRule(string $stored): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        SoftCloseRule::fromString($stored);
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function notRules(): iterable
+    {
+        yield 'empty' => [''];
+        yield 'words' => ['sixty:ninety'];
+        yield 'one number' => ['60'];
+        yield 'a missing half' => ['60:'];
+        yield 'the other missing half' => [':90'];
+        yield 'three numbers' => ['60:90:120'];
+        yield 'a negative window' => ['-1:90'];
+        yield 'padded' => [' 60:90'];
+        // Not a shape problem but a rule problem, and it leaves as the
+        // argument error it is: a column holding this is a corrupt row, not a
+        // decision the domain is being asked to make.
+        yield 'a window of nothing' => ['0:90'];
+        yield 'an extension of nothing' => ['60:0'];
+    }
+
+    /**
+     * Soft-close lengthens an auction; it does not reschedule one.
+     */
+    public function testAnExtensionLeavesTheStartWhereItWas(): void
+    {
+        $auction = $this->live();
+
+        $auction->extendFor($this->at('2026-12-18T12:59:30.000+00:00'));
+
+        self::assertSame(self::OPENS, $auction->startsAt()->format(DATE_RFC3339_EXTENDED));
+    }
+
     private function scheduled(): Auction
     {
         return $this->scheduledWith(SoftCloseRule::of(60, 60));
