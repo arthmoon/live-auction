@@ -86,6 +86,15 @@ doctrine:
                 prefix: 'App\Auction\Domain\Model'
                 alias: Auction
 
+            # Not a context. The outbox is the one mapped class that belongs
+            # to no aggregate: it is how every context's events leave it.
+            Outbox:
+                type: xml
+                is_bundle: false
+                dir: '%kernel.project_dir%/src/Shared/Infrastructure/Outbox/mapping'
+                prefix: 'App\Shared\Infrastructure\Outbox'
+                alias: Outbox
+
 when@test:
     doctrine:
         dbal:

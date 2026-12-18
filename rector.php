@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use Rector\Config\RectorConfig;
 use Rector\DeadCode\Rector\ClassMethod\RemoveUnusedPublicMethodParameterRector;
+use Rector\Php81\Rector\Property\ReadOnlyPropertyRector;
+use Rector\Php82\Rector\Class_\ReadOnlyClassRector;
 
 return RectorConfig::configure()
     ->withPaths([__DIR__.'/src', __DIR__.'/tests', __DIR__.'/tools'])
@@ -33,6 +35,23 @@ return RectorConfig::configure()
         RemoveUnusedPublicMethodParameterRector::class => [
             __DIR__ . '/src/*/Application/Command/*Handler.php',
             __DIR__ . '/src/*/Application/Query/*Handler.php',
+        ],
+
+        // The same shape of mistake, a second time: correct by syntax, wrong
+        // by effect. No PHP here reassigns OutboxMessage::$seq, so Rector
+        // made it readonly, then made the whole class readonly. But Doctrine
+        // assigns the database-generated key by reflection after the insert,
+        // into an object whose constructor already set it — and a readonly
+        // property initialised once cannot be written again. Every flush that
+        // carried an event threw.
+        //
+        // With attribute mapping Rector would have known. The mapping is XML
+        // on purpose, so it has to be told.
+        ReadOnlyPropertyRector::class => [
+            __DIR__ . '/src/Shared/Infrastructure/Outbox/OutboxMessage.php',
+        ],
+        ReadOnlyClassRector::class => [
+            __DIR__ . '/src/Shared/Infrastructure/Outbox/OutboxMessage.php',
         ],
     ])
     ->withImportNames(importShortClasses: false)

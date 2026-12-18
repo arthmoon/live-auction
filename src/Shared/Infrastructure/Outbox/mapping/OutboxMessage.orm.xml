@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The one mapped class that is not an aggregate and does not live in a
+    Domain folder: the outbox is plumbing, and the domain does not know it is
+    there. See Identity's User.orm.xml for why mappings are XML at all.
+-->
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping
+                                      https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+
+    <entity name="App\Shared\Infrastructure\Outbox\OutboxMessage" table="outbox">
+
+        <!-- Assigned by the database, in commit order. This is the cursor the
+             relay reads by, which is why it is the key and the event's own id
+             is merely unique: ordering is the thing a queue is for. -->
+        <id name="seq" type="bigint" column="seq">
+            <generator strategy="IDENTITY"/>
+        </id>
+
+        <!-- What consumers deduplicate on. Delivery is at-least-once, so the
+             same event will arrive twice sooner or later, and this is how
+             the second arrival is recognised. -->
+        <field name="eventId" type="guid" column="event_id" nullable="false"/>
+
+        <!-- The wire name, never the class name. Classes get renamed; a row
+             written a year ago still has to be readable. -->
+        <field name="eventName" type="string" length="100" column="event_name" nullable="false"/>
+        <field name="schemaVersion" type="smallint" column="schema_version" nullable="false"/>
+        <field name="aggregateId" type="guid" column="aggregate_id" nullable="false"/>
+
+        <!-- jsonb the type, not json with a platform option. The option is
+             deprecated, and worse, it does not survive the round trip: DBAL
+             reads the column back as jsonb, compares it with "json plus an
+             option", and reports a schema that is forever out of sync. -->
+        <field name="payload" type="jsonb" column="payload" nullable="false"/>
+
+        <field name="occurredAt" type="utc_datetime_immutable" column="occurred_at" nullable="false"/>
+        <field name="publishedAt" type="utc_datetime_immutable" column="published_at" nullable="true"/>
+
+        <!-- Named here rather than left to Doctrine, which would call it
+             UNIQ_ and a hash: an index that shows up in an error message at
+             three in the morning should say what it protects. -->
+        <unique-constraints>
+            <unique-constraint name="uniq_outbox_event" columns="event_id"/>
+        </unique-constraints>
+
+        <indexes>
+            <!-- Partial, because the relay only ever asks for what has not
+                 gone out yet. Over the life of the table that is a few rows
+                 out of millions, and an index over all of them would grow
+                 forever to answer a question about the last second. -->
+            <!-- The parentheses are not style. Postgres stores the predicate
+                 as "(published_at IS NULL)" and DBAL compares the two strings
+                 as written, so without them the schema is reported out of
+                 sync on every run, offering to drop and recreate an index
+                 that is already exactly right. -->
+            <index name="idx_outbox_unpublished" columns="seq">
+                <options>
+                    <option name="where">(published_at IS NULL)</option>
+                </options>
+            </index>
+            <!-- Everything that happened to one aggregate, in order. -->
+            <index name="idx_outbox_aggregate" columns="aggregate_id,seq"/>
+        </indexes>
+
+    </entity>
+
+</doctrine-mapping>

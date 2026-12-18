@@ -7,8 +7,9 @@ namespace App\Shared\Domain\Aggregate;
 /**
  * Aggregates record what happened; they never publish it themselves.
  *
- * Publishing is a transactional concern: the OutboxMiddleware drains these
- * events and writes them alongside the state change, in one commit. An
+ * Publishing is a transactional concern: the outbox drains these events
+ * during the flush that saves the aggregate and writes them alongside the
+ * state change, in one commit. An
  * aggregate that dispatched its own events would be an aggregate that can
  * announce a bid that was later rolled back.
  */
