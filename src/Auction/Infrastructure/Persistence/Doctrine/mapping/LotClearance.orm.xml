@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    See Identity's User.orm.xml for why the mapping is XML and why the file is
+    named after the class with the prefix stripped.
+-->
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping
+                                      https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+
+    <entity name="App\Auction\Domain\Model\LotClearance" table="auction_lot_clearances" repository-class="App\Auction\Infrastructure\Persistence\Doctrine\DoctrineLotClearanceRepository">
+
+        <!-- Keyed by the lot: there is one answer per lot, and hearing about
+             the same lot again changes that answer rather than adding one. -->
+        <id name="lotId" type="auction_lot_id" column="lot_id">
+            <generator strategy="NONE"/>
+        </id>
+
+        <field name="cleared" type="boolean" column="cleared" nullable="false"/>
+
+        <!-- When the last thing heard actually happened, not when it got
+             here. An event that is not newer than this is ignored, which is
+             what makes redelivery and reordering harmless. -->
+        <field name="asOf" type="utc_datetime_immutable" column="as_of" nullable="false"/>
+
+    </entity>
+
+</doctrine-mapping>

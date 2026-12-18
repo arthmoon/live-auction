@@ -31,6 +31,15 @@ services:
         tags:
             - { name: messenger.message_handler, bus: query.bus }
 
+    # And what listens to other contexts. Everything that leaves the outbox
+    # arrives on the event bus as an IntegrationEvent; a subscriber takes all
+    # of them and keeps the few whose name it knows.
+    App\Subscribers:
+        namespace: App\
+        resource: '../src/*/Application/Subscriber/*.php'
+        tags:
+            - { name: messenger.message_handler, bus: event.bus }
+
     Psr\Clock\ClockInterface: '@App\Shared\Infrastructure\Clock\SystemClock'
 
     # Ports to adapters. Each line is a place where the domain stated what it
@@ -50,6 +59,7 @@ services:
     App\Catalog\Application\Port\ImageStorage: '@App\Catalog\Infrastructure\Storage\S3ImageStorage'
     App\Shared\Application\Port\CommandBus: '@App\Shared\Infrastructure\Bus\MessengerCommandBus'
     App\Auction\Domain\Repository\AuctionRepository: '@App\Auction\Infrastructure\Persistence\Doctrine\DoctrineAuctionRepository'
+    App\Auction\Domain\Repository\LotClearanceRepository: '@App\Auction\Infrastructure\Persistence\Doctrine\DoctrineLotClearanceRepository'
 
     # Both mailers need the same two scalars: where the frontend lives and who
     # the mail comes from. Named here rather than bound globally, so adding a

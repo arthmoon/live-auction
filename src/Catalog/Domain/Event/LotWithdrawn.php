@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Catalog\Domain\Event;
 
+use App\Shared\Contract\Catalog\CatalogEvents;
 use App\Shared\Domain\Aggregate\AbstractDomainEvent;
 use DateTimeImmutable;
 
@@ -20,7 +21,7 @@ final readonly class LotWithdrawn extends AbstractDomainEvent
 
     public static function eventName(): string
     {
-        return 'catalog.lot_withdrawn';
+        return CatalogEvents::LOT_WITHDRAWN;
     }
 
     public function aggregateId(): string
