@@ -8,10 +8,18 @@ FROM ghcr.io/roadrunner-server/roadrunner:latest AS roadrunner
 # ---------------------------------------------------------------- base -------
 FROM php:8.4-cli-alpine AS base
 
+# pcntl is not optional decoration. Without it a long-running console process
+# cannot be asked to stop: SIGTERM kills it wherever it happens to be, which
+# for the outbox relay is the middle of a pass and for a consumer the middle
+# of a message. Symfony refuses to run a command that subscribes to signals
+# when the extension is missing, so its absence showed up as a relay that
+# crashed on start — in the container only, because the test ran the command
+# without the application that registers the signals.
+
 RUN apk add --no-cache --virtual .build-deps \
         $PHPIZE_DEPS postgresql-dev rabbitmq-c-dev linux-headers icu-dev \
     && apk add --no-cache postgresql-libs rabbitmq-c icu-libs git unzip \
-    && docker-php-ext-install -j"$(nproc)" pdo_pgsql sockets opcache bcmath intl \
+    && docker-php-ext-install -j"$(nproc)" pdo_pgsql sockets opcache bcmath intl pcntl \
     && pecl install redis amqp \
     && docker-php-ext-enable redis amqp \
     && apk del .build-deps

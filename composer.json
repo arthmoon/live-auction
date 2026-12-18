@@ -8,6 +8,7 @@
         "ext-ctype": "*",
         "ext-iconv": "*",
         "ext-json": "*",
+        "ext-pcntl": "*",
         "ext-sockets": "*",
         "async-aws/s3": "^3.5",
         "baldinof/roadrunner-bundle": "^3.4",

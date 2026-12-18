@@ -34,6 +34,66 @@ services:
       retries: 12
       start_period: 20s
 
+  # The two processes without which the stack only looks like it works.
+  #
+  # Until they were here, `make up` gave a system where a confirmed upload
+  # stayed "awaited" for ever and a recorded event went nowhere, unless
+  # someone remembered to run a make target in another terminal. A step that
+  # depends on memory is a step that will be missing on the next machine.
+  #
+  # Both run the code that was mounted when they started. They do not reload:
+  # after changing anything they execute, `make restart`.
+  worker:
+    build:
+      context: .
+      dockerfile: docker/php/Dockerfile
+      target: dev
+    command: ["php", "bin/console", "messenger:consume", "async", "--time-limit=3600", "--memory-limit=256M"]
+    volumes:
+      - .:/app:cached
+    environment:
+      XDEBUG_MODE: "off"
+    # Without a check, `up --wait` calls a container ready the instant it is
+    # running — and a process that crashes on start is running, briefly,
+    # every time it is restarted. The first version of the relay crash-looped
+    # and was reported healthy. The first check comes one interval after
+    # start, so passing it means the process survived that long; a crash loop
+    # never does. It proves "alive and stayed alive", not "making progress".
+    healthcheck:
+      test: ["CMD-SHELL", "pgrep -f 'messenger:consume' >/dev/null"]
+      interval: 5s
+      timeout: 3s
+      retries: 3
+    # The time limit above makes the consumer exit once an hour on purpose —
+    # cheap insurance against slow leaks — and this is what brings it back.
+    restart: unless-stopped
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+
+  outbox-relay:
+    build:
+      context: .
+      dockerfile: docker/php/Dockerfile
+      target: dev
+    command: ["php", "bin/console", "app:outbox:relay"]
+    volumes:
+      - .:/app:cached
+    environment:
+      XDEBUG_MODE: "off"
+    healthcheck:
+      test: ["CMD-SHELL", "pgrep -f 'app:outbox:relay' >/dev/null"]
+      interval: 5s
+      timeout: 3s
+      retries: 3
+    # It does not catch its own failures: a pass that fails rolls back, the
+    # process exits, and it starts again clean. This line is the other half
+    # of that design.
+    restart: unless-stopped
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+
   postgres:
     image: postgres:17-alpine
     environment:

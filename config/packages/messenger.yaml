@@ -23,6 +23,13 @@ framework:
             # the request is a command whose failure the caller should see.
             App\Catalog\Application\Command\ValidateLotImage: async
 
+            # Everything that leaves the outbox. Asynchronous on purpose: the
+            # relay's job is to hand events on in order, not to wait for
+            # every subscriber to finish with them. A slow or failing
+            # subscriber is then retried by the transport on its own, and
+            # does not hold up the events behind it.
+            App\Shared\Contract\IntegrationEvent: async
+
         buses:
             command.bus:
                 default_middleware:

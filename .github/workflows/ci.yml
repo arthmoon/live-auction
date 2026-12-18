@@ -22,7 +22,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ env.PHP_VERSION }}
-          extensions: ctype, iconv, json, sockets, pdo_pgsql, redis, amqp
+          extensions: ctype, iconv, json, sockets, pdo_pgsql, redis, amqp, pcntl
           coverage: none
           tools: composer:v2
 
@@ -79,7 +79,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ env.PHP_VERSION }}
-          extensions: ctype, iconv, json, sockets, pdo_pgsql, redis
+          extensions: ctype, iconv, json, sockets, pdo_pgsql, redis, pcntl
           coverage: xdebug
           tools: composer:v2
 

@@ -20,16 +20,25 @@ check-env: ## Verify the host has what it needs — which is only Docker
 	@echo "docker ok — no host PHP needed"
 
 .PHONY: init
-init: check-env ## First run: build the image, install deps, start everything, migrate
+# Migrate, then start — in that order. It used to be the other way round and
+# nothing minded, because the only process started was a web server that does
+# not touch the database until asked. The workers do: a relay that comes up
+# before its table exists crashes, restarts and crashes again, and `up --wait`
+# reports a stack that never became healthy. `make db` brings Postgres up by
+# itself, so nothing is lost by going first.
+init: check-env ## First run: build the image, install deps, migrate, start everything
 	$(DC) build
 	$(DC) run --rm --no-deps app composer install
 	$(DC) run --rm --no-deps app php bin/console lexik:jwt:generate-keypair --skip-if-exists
-	$(MAKE) up
 	$(MAKE) db
+	$(MAKE) up
 
 .PHONY: up
+# The timeout is what turns a crash loop into a failure. A service that keeps
+# restarting never becomes healthy and never quite exits either, so without a
+# limit `--wait` waits for it for as long as the job is allowed to run.
 up: ## Start everything, including the app
-	$(DC) up -d --wait
+	$(DC) up -d --wait --wait-timeout 180
 
 .PHONY: down
 down: ## Stop everything
@@ -41,8 +50,8 @@ fresh: ## Destroy everything and rebuild from scratch — the check that matters
 	$(DC) build --no-cache
 	$(DC) run --rm --no-deps app composer install
 	$(DC) run --rm --no-deps app php bin/console lexik:jwt:generate-keypair --skip-if-exists
-	$(MAKE) up
 	$(MAKE) db
+	$(MAKE) up
 
 .PHONY: logs
 logs: ## Tail application logs
@@ -55,8 +64,8 @@ sh: ## Shell inside the app container
 ## —— Run ————————————————————————————————————————————————————————————
 
 .PHONY: restart
-restart: ## Restart the app (needed after changing .rr.yaml or config/)
-	$(DC) restart app
+restart: ## Restart the app and both workers (needed after changing .rr.yaml, config/, or code a worker runs)
+	$(DC) restart app worker outbox-relay
 
 .PHONY: serve-prod
 serve-prod: ## Run the production RoadRunner config — a real worker pool, supervised

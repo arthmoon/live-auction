@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Shared\Infrastructure\Outbox;
 
+use App\Shared\Contract\IntegrationEvent;
 use App\Shared\Domain\Aggregate\DomainEvent;
 use DateTimeImmutable;
 
@@ -19,11 +20,11 @@ use DateTimeImmutable;
  * This is an entity only so that Doctrine carries it in the same flush as the
  * aggregate. Nothing in the domain knows it exists.
  *
- * Not a readonly class, and two of its properties are not readonly, though
- * no line of PHP here ever reassigns them. Doctrine does: it writes $seq
- * after the insert, by reflection, into an object whose constructor already
- * set it to null. Rector cannot see that and will "fix" it given the chance —
- * rector.php names this file for that reason.
+ * Not a readonly class, and $seq is not readonly, though no line of PHP here
+ * ever reassigns it. Doctrine does: it writes $seq after the insert, by
+ * reflection, into an object whose constructor already set it to null.
+ * Rector cannot see that and will "fix" it given the chance — rector.php
+ * names this file for that reason.
  */
 final class OutboxMessage
 {
@@ -101,5 +102,27 @@ final class OutboxMessage
     public function isPublished(): bool
     {
         return $this->publishedAt instanceof DateTimeImmutable;
+    }
+
+    /**
+     * Called by the relay, inside the transaction that handed the event on.
+     * Once, like everything else here: the first moment it went out is the
+     * fact worth keeping.
+     */
+    public function markPublished(DateTimeImmutable $at): void
+    {
+        $this->publishedAt ??= $at;
+    }
+
+    public function toIntegrationEvent(): IntegrationEvent
+    {
+        return new IntegrationEvent(
+            $this->eventId,
+            $this->eventName,
+            $this->schemaVersion,
+            $this->aggregateId,
+            $this->payload,
+            $this->occurredAt,
+        );
     }
 }

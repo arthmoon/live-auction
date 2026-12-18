@@ -61,6 +61,12 @@ services:
         arguments:
             $commandBus: '@command.bus'
 
+    App\Shared\Infrastructure\Outbox\OutboxPublisher: '@App\Shared\Infrastructure\Outbox\MessengerOutboxPublisher'
+
+    App\Shared\Infrastructure\Outbox\MessengerOutboxPublisher:
+        arguments:
+            $eventBus: '@event.bus'
+
     App\Identity\Infrastructure\Mailer\SymfonyVerificationMailer:
         arguments:
             $frontendUrl: '%env(string:APP_FRONTEND_URL)%'
