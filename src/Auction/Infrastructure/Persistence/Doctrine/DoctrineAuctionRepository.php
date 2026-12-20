@@ -7,6 +7,8 @@ namespace App\Auction\Infrastructure\Persistence\Doctrine;
 use App\Auction\Domain\Exception\AuctionNotFound;
 use App\Auction\Domain\Model\Auction;
 use App\Auction\Domain\Model\AuctionId;
+use App\Auction\Domain\Model\AuctionStatus;
+use App\Auction\Domain\Model\LotId;
 use App\Auction\Domain\Repository\AuctionRepository;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
@@ -31,5 +33,17 @@ final class DoctrineAuctionRepository extends ServiceEntityRepository implements
     public function get(AuctionId $id): Auction
     {
         return $this->find($id) ?? throw AuctionNotFound::withId($id);
+    }
+
+    public function hasUnfinishedFor(LotId $lotId): bool
+    {
+        return 0 < (int) $this->createQueryBuilder('a')
+            ->select('COUNT(a.id)')
+            ->where('a.lotId = :lot')
+            ->andWhere('a.status <> :closed')
+            ->setParameter('lot', $lotId, 'auction_lot_id')
+            ->setParameter('closed', AuctionStatus::Closed)
+            ->getQuery()
+            ->getSingleScalarResult();
     }
 }

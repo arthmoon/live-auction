@@ -42,10 +42,24 @@
                  time. Status first, because it is the selective half. -->
             <index name="idx_auctions_due" columns="status,starts_at"/>
             <index name="idx_auctions_ending" columns="status,ends_at"/>
-            <!-- One lot is sold once at a time; the catalogue page asks for
-                 the auction of a lot. -->
+            <!-- The catalogue page asks for the auctions of a lot. -->
             <index name="idx_auctions_lot" columns="lot_id"/>
         </indexes>
+
+        <!-- One unfinished auction per lot. The handler checks first and says
+             so politely; this is for the two requests that check at the same
+             instant and both find nothing. A rule that only holds when
+             callers take turns is not a rule.
+
+             The predicate is spelled the way Postgres stores it, casts and
+             all — see the outbox mapping for what happens otherwise. -->
+        <unique-constraints>
+            <unique-constraint name="uniq_auctions_unfinished_lot" columns="lot_id">
+                <options>
+                    <option name="where">((status)::text &lt;&gt; 'closed'::text)</option>
+                </options>
+            </unique-constraint>
+        </unique-constraints>
 
     </entity>
 

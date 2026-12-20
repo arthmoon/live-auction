@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Shared\Application\Port;
 
+use DateTimeImmutable;
+
 /**
  * Work that happens after the caller gets an answer.
  *
@@ -20,4 +22,14 @@ namespace App\Shared\Application\Port;
 interface CommandBus
 {
     public function dispatch(object $command): void;
+
+    /**
+     * The same, but not before a given moment.
+     *
+     * "Not before", and that is all it promises. The command arrives at or
+     * after $at, possibly more than once, and whoever handles it has to be
+     * safe against both — a late command and a repeated one are the ordinary
+     * behaviour of a queue, not its failure.
+     */
+    public function dispatchAt(object $command, DateTimeImmutable $at): void;
 }

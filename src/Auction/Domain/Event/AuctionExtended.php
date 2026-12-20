@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Auction\Domain\Event;
 
+use App\Shared\Contract\Auction\AuctionEvents;
 use App\Shared\Domain\Aggregate\AbstractDomainEvent;
 use DateTimeImmutable;
 use DateTimeInterface;
@@ -26,7 +27,7 @@ final readonly class AuctionExtended extends AbstractDomainEvent
 
     public static function eventName(): string
     {
-        return 'auction.extended';
+        return AuctionEvents::EXTENDED;
     }
 
     public function aggregateId(): string

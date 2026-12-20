@@ -1,0 +1,18 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Shared\Contract\Auction;
+
+/**
+ * The names Auction publishes under. See CatalogEvents for why they are
+ * defined once and read from both sides.
+ */
+final class AuctionEvents
+{
+    /** Payload: auctionId, lotId, startsAt, endsAt. */
+    public const string SCHEDULED = 'auction.scheduled';
+
+    /** Payload: auctionId, previousEndsAt, endsAt. */
+    public const string EXTENDED = 'auction.extended';
+}

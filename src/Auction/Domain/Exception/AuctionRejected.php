@@ -47,6 +47,16 @@ final class AuctionRejected extends DomainException
         return new self('This auction has already run out of time.');
     }
 
+    public static function lotNotCleared(): self
+    {
+        return new self('Only a lot a curator has approved, and that has not been withdrawn since, can be put up for sale.');
+    }
+
+    public static function lotAlreadyOnSale(): self
+    {
+        return new self('This lot already has an auction that has not finished.');
+    }
+
     public static function softCloseNotPositive(): self
     {
         return new self('A soft-close window and extension must both be more than nothing.');
