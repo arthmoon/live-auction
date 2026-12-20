@@ -10,6 +10,7 @@ use App\Auction\Domain\Model\AuctionId;
 use App\Auction\Domain\Model\AuctionStatus;
 use App\Auction\Domain\Model\LotId;
 use App\Auction\Domain\Repository\AuctionRepository;
+use DateTimeImmutable;
 
 final class InMemoryAuctionRepository implements AuctionRepository
 {
@@ -33,6 +34,24 @@ final class InMemoryAuctionRepository implements AuctionRepository
             static fn(Auction $auction): bool => $auction->lotId()->equals($lotId)
                 && AuctionStatus::Closed !== $auction->status(),
         );
+    }
+
+    public function overdueToStart(DateTimeImmutable $since, int $limit): array
+    {
+        return \array_slice(array_values(array_filter(
+            $this->auctions,
+            static fn(Auction $auction): bool => AuctionStatus::Scheduled === $auction->status()
+                && $auction->startsAt() <= $since,
+        )), 0, $limit);
+    }
+
+    public function overdueToClose(DateTimeImmutable $since, int $limit): array
+    {
+        return \array_slice(array_values(array_filter(
+            $this->auctions,
+            static fn(Auction $auction): bool => AuctionStatus::Closed !== $auction->status()
+                && $auction->endsAt() <= $since,
+        )), 0, $limit);
     }
 
     /**

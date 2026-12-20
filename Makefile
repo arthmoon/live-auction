@@ -72,8 +72,8 @@ serve-prod: ## Run the production RoadRunner config — a real worker pool, supe
 	$(DC) exec app rr serve -c .rr.yaml
 
 .PHONY: worker
-worker: ## Consume the async transport
-	$(RUND) php bin/console messenger:consume async -vv --time-limit=3600 --memory-limit=256M
+worker: ## Consume the async transport and run the scheduler, verbosely (the compose service does the same, quietly)
+	$(RUND) php bin/console messenger:consume async scheduler_default -vv --time-limit=3600 --memory-limit=256M
 
 .PHONY: workers
 workers: ## What the RoadRunner pool is doing right now

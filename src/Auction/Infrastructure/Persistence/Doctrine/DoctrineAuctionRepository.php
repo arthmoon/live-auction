@@ -10,8 +10,11 @@ use App\Auction\Domain\Model\AuctionId;
 use App\Auction\Domain\Model\AuctionStatus;
 use App\Auction\Domain\Model\LotId;
 use App\Auction\Domain\Repository\AuctionRepository;
+use App\Shared\Infrastructure\Doctrine\Type\UtcDateTimeImmutableType;
+use DateTimeImmutable;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
+use SortDirection;
 
 /**
  * @extends ServiceEntityRepository<Auction>
@@ -45,5 +48,37 @@ final class DoctrineAuctionRepository extends ServiceEntityRepository implements
             ->setParameter('closed', AuctionStatus::Closed)
             ->getQuery()
             ->getSingleScalarResult();
+    }
+
+    public function overdueToStart(DateTimeImmutable $since, int $limit): array
+    {
+        /** @var list<Auction> $auctions */
+        $auctions = $this->createQueryBuilder('a')
+            ->where('a.status = :scheduled')
+            ->andWhere('a.startsAt <= :since')
+            ->setParameter('scheduled', AuctionStatus::Scheduled)
+            ->setParameter('since', $since, UtcDateTimeImmutableType::NAME)
+            ->orderBy('a.startsAt', SortDirection::Ascending)
+            ->setMaxResults($limit)
+            ->getQuery()
+            ->getResult();
+
+        return $auctions;
+    }
+
+    public function overdueToClose(DateTimeImmutable $since, int $limit): array
+    {
+        /** @var list<Auction> $auctions */
+        $auctions = $this->createQueryBuilder('a')
+            ->where('a.status <> :closed')
+            ->andWhere('a.endsAt <= :since')
+            ->setParameter('closed', AuctionStatus::Closed)
+            ->setParameter('since', $since, UtcDateTimeImmutableType::NAME)
+            ->orderBy('a.endsAt', SortDirection::Ascending)
+            ->setMaxResults($limit)
+            ->getQuery()
+            ->getResult();
+
+        return $auctions;
     }
 }

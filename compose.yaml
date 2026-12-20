@@ -48,7 +48,11 @@ services:
       context: .
       dockerfile: docker/php/Dockerfile
       target: dev
-    command: ["php", "bin/console", "messenger:consume", "async", "--time-limit=3600", "--memory-limit=256M"]
+    # Two transports, one process: the queue, and the scheduler that sweeps
+    # for auctions whose alarm was lost. scheduler_default is not a queue
+    # anybody writes to — it is how Symfony's scheduler hands its recurring
+    # messages to a worker.
+    command: ["php", "bin/console", "messenger:consume", "async", "scheduler_default", "--time-limit=3600", "--memory-limit=256M"]
     volumes:
       - .:/app:cached
     environment:
