@@ -1,0 +1,213 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Auction\Infrastructure\Http;
+
+use App\Auction\Application\Command\ScheduleAuction;
+use App\Auction\Application\Query\AuctionSnapshot;
+use App\Auction\Application\Query\GetAuctionSnapshot;
+use App\Auction\Domain\Exception\AuctionNotFound;
+use App\Auction\Domain\Exception\AuctionRejected;
+use App\Auction\Domain\Model\AuctionId;
+use DateTimeImmutable;
+use DateTimeInterface;
+use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
+use InvalidArgumentException;
+use LogicException;
+use Symfony\Component\DependencyInjection\Attribute\Target;
+use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Attribute\AsController;
+use Symfony\Component\Messenger\Exception\HandlerFailedException;
+use Symfony\Component\Messenger\MessageBusInterface;
+use Symfony\Component\Messenger\Stamp\HandledStamp;
+use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Http\Attribute\IsGranted;
+
+/**
+ * Putting a lot on the calendar is the house's decision; watching the clock
+ * is anybody's.
+ *
+ * The same split as the catalogue: security.yaml opens GET for the context,
+ * and the role that may write sits on the route.
+ */
+#[AsController]
+final readonly class AuctionController
+{
+    /**
+     * A moment with its offset written out, and nothing else. PHP's own
+     * parser would also accept "tomorrow" and "next friday", and would read a
+     * time without an offset in whatever zone the server happens to be in —
+     * which is how an auction ends an hour early for everyone on the other
+     * side of a clock change.
+     */
+    private const string MOMENT = '/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:\d{2})$/';
+
+    public function __construct(
+        private MessageBusInterface $commandBus,
+        #[Target('query.bus')]
+        private MessageBusInterface $queryBus,
+    ) {}
+
+    #[Route('/api/auctions', name: 'auction_schedule', methods: ['POST'])]
+    #[IsGranted('ROLE_ADMIN')]
+    public function schedule(Request $request): JsonResponse
+    {
+        /** @var array<string, mixed> $payload */
+        $payload = $request->toArray();
+
+        try {
+            $softClose = $payload['softClose'] ?? null;
+
+            $envelope = $this->commandBus->dispatch(new ScheduleAuction(
+                \is_string($payload['lotId'] ?? null) ? $payload['lotId'] : '',
+                $this->moment($payload, 'startsAt'),
+                $this->moment($payload, 'endsAt'),
+                \is_array($softClose) ? $this->seconds($softClose, 'windowSeconds') : null,
+                \is_array($softClose) ? $this->seconds($softClose, 'extensionSeconds') : null,
+            ));
+        } catch (HandlerFailedException $e) {
+            // A lot id that is not an id is the caller's mistake in what they
+            // sent, not a missing thing: 422 here, where the same exception
+            // on the way to reading an auction means 404.
+            return $e->getPrevious() instanceof InvalidArgumentException
+                ? $this->problem(Response::HTTP_UNPROCESSABLE_ENTITY, 'Invalid input', $e->getPrevious()->getMessage())
+                : $this->translate($e);
+        } catch (InvalidArgumentException $e) {
+            return $this->problem(Response::HTTP_UNPROCESSABLE_ENTITY, 'Invalid input', $e->getMessage());
+        }
+
+        $id = $envelope->last(HandledStamp::class)?->getResult();
+
+        if (!$id instanceof AuctionId) {
+            throw new LogicException('ScheduleAuction must be handled by exactly one handler returning an AuctionId.');
+        }
+
+        return new JsonResponse(['id' => $id->value], Response::HTTP_CREATED);
+    }
+
+    #[Route('/api/auctions/{id}', name: 'auction_snapshot', methods: ['GET'])]
+    public function snapshot(string $id): JsonResponse
+    {
+        try {
+            $envelope = $this->queryBus->dispatch(new GetAuctionSnapshot($id));
+        } catch (HandlerFailedException $e) {
+            // An id that is not an id names nothing, and is answered like
+            // any other auction that is not there.
+            return $e->getPrevious() instanceof InvalidArgumentException
+                ? $this->problem(Response::HTTP_NOT_FOUND, 'No such auction', 'No auction with that id.')
+                : $this->translate($e);
+        }
+
+        $snapshot = $envelope->last(HandledStamp::class)?->getResult();
+
+        if (!$snapshot instanceof AuctionSnapshot) {
+            throw new LogicException('GetAuctionSnapshot must be handled by exactly one handler returning an AuctionSnapshot.');
+        }
+
+        return new JsonResponse([
+            'id' => $snapshot->id,
+            'lotId' => $snapshot->lotId,
+            'status' => $snapshot->status,
+            'startsAt' => $this->format($snapshot->startsAt),
+            'endsAt' => $this->format($snapshot->endsAt),
+            'takingBids' => $snapshot->takingBids,
+            'ending' => $snapshot->ending,
+            'softClose' => null === $snapshot->softCloseWindowSeconds ? null : [
+                'windowSeconds' => $snapshot->softCloseWindowSeconds,
+                'extensionSeconds' => $snapshot->softCloseExtensionSeconds,
+            ],
+            'serverTime' => $this->format($snapshot->serverTime),
+        ]);
+    }
+
+    /**
+     * Milliseconds, always. A client correcting its clock from serverTime
+     * gains nothing from a correction rounded to the second.
+     */
+    private function format(DateTimeImmutable $moment): string
+    {
+        return $moment->format(DateTimeInterface::RFC3339_EXTENDED);
+    }
+
+    /**
+     * @param array<string, mixed> $payload
+     *
+     * @throws InvalidArgumentException
+     */
+    private function moment(array $payload, string $key): DateTimeImmutable
+    {
+        $value = $payload[$key] ?? null;
+
+        if (!\is_string($value) || 1 !== preg_match(self::MOMENT, $value)) {
+            throw new InvalidArgumentException(\sprintf(
+                '%s must be a moment with its offset, such as 2026-12-18T12:00:00+00:00.',
+                $key,
+            ));
+        }
+
+        return new DateTimeImmutable($value);
+    }
+
+    /**
+     * @param array<mixed> $softClose
+     *
+     * @throws InvalidArgumentException
+     */
+    private function seconds(array $softClose, string $key): ?int
+    {
+        $value = $softClose[$key] ?? null;
+
+        if (null === $value) {
+            return null;
+        }
+
+        if (!\is_int($value)) {
+            throw new InvalidArgumentException(\sprintf('softClose.%s must be a whole number of seconds.', $key));
+        }
+
+        return $value;
+    }
+
+    private function translate(HandlerFailedException $exception): JsonResponse
+    {
+        $cause = $exception->getPrevious() ?? $exception;
+
+        return match (true) {
+            $cause instanceof AuctionNotFound => $this->problem(
+                Response::HTTP_NOT_FOUND,
+                'No such auction',
+                $cause->getMessage(),
+            ),
+            // The request that lost a race: it passed the handler's check at
+            // the same instant as another and was stopped by the index. The
+            // answer is the one the check would have given a moment later.
+            $cause instanceof UniqueConstraintViolationException => $this->problem(
+                Response::HTTP_CONFLICT,
+                'Lot already on sale',
+                AuctionRejected::lotAlreadyOnSale()->getMessage(),
+            ),
+            $cause instanceof AuctionRejected => $this->problem(
+                Response::HTTP_UNPROCESSABLE_ENTITY,
+                'Auction refused',
+                $cause->getMessage(),
+            ),
+            default => throw $exception,
+        };
+    }
+
+    /**
+     * RFC 9457 Problem Details, same shape as every other error this API
+     * returns.
+     */
+    private function problem(int $status, string $title, string $detail): JsonResponse
+    {
+        return new JsonResponse(
+            ['type' => 'about:blank', 'title' => $title, 'status' => $status, 'detail' => $detail],
+            $status,
+            ['Content-Type' => 'application/problem+json'],
+        );
+    }
+}
