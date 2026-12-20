@@ -139,8 +139,9 @@ final class AuctionSchedulingTest extends KernelTestCase
         $delay = $envelope->last(DelayStamp::class);
         self::assertInstanceOf(DelayStamp::class, $delay, 'Without a delay the auction would open the moment it was scheduled.');
 
-        // A generous band: the moments were taken a few lines apart, and the
-        // point is "an hour from now", not which millisecond.
+        // A generous band: the moments were taken a few lines apart, the bus
+        // pads the delay by up to two seconds on purpose, and the point is
+        // "an hour from now", not which millisecond.
         self::assertEqualsWithDelta($seconds * 1000, $delay->getDelay(), 10_000);
     }
 

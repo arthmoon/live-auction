@@ -22,3 +22,4 @@
 | [0014](0014-server-rendered-pages-one-island.md) | Страницы рендерит Symfony, островом остаётся комната аукциона | Accepted |
 | [0015](0015-object-storage-garage.md) | Хранилище объектов — Garage: MinIO перестал скачиваться | Accepted |
 | [0016](0016-transactional-outbox.md) | Transactional outbox: событие пишется в транзакции, которая его вызвала | Accepted |
+| [0017](0017-auction-timekeeping.md) | Время аукциона: будильники из собственных событий и цена «не раньше» | Accepted |

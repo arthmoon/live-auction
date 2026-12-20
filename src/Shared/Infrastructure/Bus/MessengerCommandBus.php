@@ -29,19 +29,45 @@ final readonly class MessengerCommandBus implements CommandBus
 
     /**
      * Messenger thinks in delays, the domain in moments. The conversion
-     * happens here, against the injected clock, and a moment already past
-     * becomes "now" rather than a negative delay.
+     * happens here, against the injected clock.
      *
-     * A delay only means something on a transport. A command routed
+     * "Not before" is the port's promise, and keeping it takes more than
+     * subtracting two times. The Doctrine transport counts a delay in whole
+     * seconds, rounding down, and then stores the moment in a column with no
+     * fractions, rounding down again — so a message asked for at 12:00:00.9
+     * can be handed over at 12:00:00.0, almost a second early. Early is not a
+     * harmless kind of wrong here: an auction told to close before its end
+     * concludes the message is stale and ignores it, and nothing would ever
+     * close that auction.
+     *
+     * So the delay is rounded up to a whole second and given one more. That
+     * buys the promise at the price of up to two seconds of lateness, which
+     * nothing depends on — whether a bid is in time is decided against the
+     * auction's end, never against when the close message happened to run.
+     * The padding belongs to this transport and should leave with it.
+     *
+     * A delay only means something on a transport at all. A command routed
      * synchronously would run at once, so anything sent through here has to
-     * be routed to one — which is stated in messenger.yaml next to the
-     * commands it applies to.
+     * be routed to one — stated in messenger.yaml next to the commands.
      */
     public function dispatchAt(object $command, DateTimeImmutable $at): void
     {
         $now = $this->clock->now();
-        $milliseconds = (int) round(((float) $at->format('U.u') - (float) $now->format('U.u')) * 1000);
 
-        $this->commandBus->dispatch($command, [new DelayStamp(max(0, $milliseconds))]);
+        // In whole microseconds, as integers. A float holds a Unix time with
+        // six decimals only just, and "only just" is not what a calculation
+        // about rounding should rest on.
+        $microseconds = ((int) $at->format('U') - (int) $now->format('U')) * 1_000_000
+            + ((int) $at->format('u') - (int) $now->format('u'));
+
+        if ($microseconds <= 0) {
+            $this->commandBus->dispatch($command);
+
+            return;
+        }
+
+        $seconds = intdiv($microseconds + 999_999, 1_000_000) + 1;
+
+        $this->commandBus->dispatch($command, [new DelayStamp($seconds * 1000)]);
     }
 }
