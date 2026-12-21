@@ -1,0 +1,37 @@
+#!/bin/sh
+# Fails when Infection could not actually test a mutant in time.
+#
+# Infection counts a timed-out mutant as killed — the reasoning being that a
+# mutant which makes the tests hang has, in a sense, been noticed. That is
+# true of a mutant that turns a loop infinite. It is not true of a machine that
+# is simply slow: there every mutant times out, nothing has been tested, and
+# the score is still 100%. Measured here, on 21 December: 154 of 569 mutants
+# timed out on a loaded laptop — including mutants that delete a `throw`,
+# which any test kills in a millisecond — and the run reported a perfect MSI.
+#
+# So a timeout is treated as what it most likely is: a result that is not a
+# result. If a real infinite-loop mutant ever appears, it is ignored by name in
+# infection.json5, with the reason next to it, like every other exception.
+set -eu
+
+summary="${1:-var/infection-summary.log}"
+
+if [ ! -f "$summary" ]; then
+    echo "No Infection summary at $summary: did the run happen at all?" >&2
+    exit 1
+fi
+
+timed_out=$(sed -n 's/^Timed Out: \([0-9]*\)$/\1/p' "$summary")
+
+if [ -z "$timed_out" ]; then
+    echo "The summary at $summary has no 'Timed Out' line, so this check cannot tell what happened." >&2
+    exit 1
+fi
+
+if [ "$timed_out" -gt 0 ]; then
+    echo "$timed_out mutant(s) timed out. Infection counts them as killed; they were not tested." >&2
+    echo "A slow machine is the usual cause — run again with less else running. The list is in var/infection.log." >&2
+    exit 1
+fi
+
+echo "no timeouts: every mutant counted was actually tested"

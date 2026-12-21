@@ -123,7 +123,10 @@ jobs:
         # too meant CI enforced 85/90 while `make infection` enforced 95/100:
         # two different definitions of "good enough", and the looser one was the
         # one that could actually block a merge.
-        run: vendor/bin/infection --threads=max --no-progress
+        #
+        # And a run where a mutant timed out fails, though Infection itself
+        # would count it as killed: see tools/bin/infection-no-timeouts.
+        run: vendor/bin/infection --threads=max --no-progress && tools/bin/infection-no-timeouts
 
   environment:
     name: make init on a clean machine

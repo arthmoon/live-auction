@@ -10,6 +10,8 @@ use Symfony\Component\Console\Command\SignalableCommandInterface;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Contracts\Service\ResetInterface;
 
 /**
  * The process that keeps the outbox moving.
@@ -30,8 +32,21 @@ final class RelayOutboxCommand extends Command implements SignalableCommandInter
 {
     private bool $stopping = false;
 
-    public function __construct(private readonly OutboxRelay $relay)
-    {
+    /**
+     * The resetter is what `messenger:consume` uses between messages, and it
+     * is here for the same reason. A console process that runs for hours
+     * keeps whatever services accumulate — in development, Doctrine's
+     * profiler holds on to every query with its backtrace. The first version
+     * of this command did not reset, grew by about ten megabytes a minute,
+     * hit the memory limit roughly every fifty minutes and was restarted, for
+     * three days, without anyone noticing: a crash that the supervisor
+     * quietly undoes looks exactly like a process that works.
+     */
+    public function __construct(
+        private readonly OutboxRelay $relay,
+        #[Autowire(service: 'services_resetter')]
+        private readonly ResetInterface $resetter,
+    ) {
         parent::__construct();
     }
 
@@ -51,6 +66,10 @@ final class RelayOutboxCommand extends Command implements SignalableCommandInter
 
         do {
             $sent = $this->relay->relay($batch);
+
+            // After every pass, idle ones included: an idle pass still runs
+            // its queries, and in a loop that is ten passes a second.
+            $this->resetter->reset();
 
             if ($sent > 0) {
                 $output->writeln(\sprintf('relayed %d', $sent), OutputInterface::VERBOSITY_VERBOSE);

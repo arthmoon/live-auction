@@ -126,7 +126,9 @@ psql: ## Open a psql shell
 ## —— Quality ————————————————————————————————————————————————————————
 
 .PHONY: qa
-qa: cs stan deptrac rector db-validate test infection ## Everything CI runs, locally — same steps, same order
+# Everything CI runs, in the same order — with one difference that is stated
+# rather than hidden: mutation testing covers only what changed (see below).
+qa: cs stan deptrac rector db-validate test infection ## Everything CI runs, locally — same steps, same order; mutations on the diff only
 
 .PHONY: stan
 stan: ## Static analysis (PHPStan level 10 + custom domain rules)
@@ -195,8 +197,27 @@ test-worker: ## Hammer one RoadRunner worker and assert it does not leak (needs 
 	$(EXEC) env RR_BASE_URL=http://127.0.0.1:8080 vendor/bin/phpunit --testsuite=Integration --group=roadrunner
 
 .PHONY: infection
-infection: ## Mutation testing over the domain
-	$(RUN) vendor/bin/infection --threads=max --show-mutations
+# Two runs, on purpose.
+#
+# Locally, only the lines changed since origin/main are mutated. A full run
+# here took forty seconds in December and over five minutes by the 21st, with
+# a hundred mutants timing out whenever the development stack was up — on a
+# suite whose unit tests finish in one second. The cause was not found; the
+# runtime of a check that nobody waits for is the runtime of a check that
+# stops being run.
+#
+# CI runs everything, on a machine with nothing else on it, and CI is the gate.
+# What the local run cannot see is a test weakened for code that did not
+# change — and that code was verified by CI on the commit before, and is again.
+#
+# Both runs fail on a timeout, which Infection itself counts as a kill: see
+# tools/bin/infection-no-timeouts.
+infection: ## Mutation testing over what changed since origin/main (the full run is CI's, or `make infection-full`)
+	$(RUN) tools/bin/infection-changed
+
+.PHONY: infection-full
+infection-full: ## Mutation testing over the whole domain, as CI runs it
+	$(RUN) sh -c 'rm -f var/infection-summary.log && vendor/bin/infection --threads=max --show-mutations && tools/bin/infection-no-timeouts'
 
 ## —— Help ———————————————————————————————————————————————————————————
 

@@ -14,10 +14,12 @@ use App\Shared\Contract\IntegrationEvent;
 use App\Shared\Infrastructure\Outbox\OutboxMessage;
 use App\Shared\Infrastructure\Outbox\OutboxPublisher;
 use App\Shared\Infrastructure\Outbox\OutboxRelay;
+use App\Tests\Support\Auction\Terms;
 use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Clock\ClockInterface;
 use RuntimeException;
+use Symfony\Bridge\Doctrine\Middleware\Debug\DebugDataHolder;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Console\Tester\ApplicationTester;
@@ -143,6 +145,28 @@ final class OutboxRelayTest extends KernelTestCase
         self::assertSame(2, $this->published($id));
     }
 
+    /**
+     * What a long-running relay would otherwise keep: in development every
+     * query, with its backtrace, held for the profiler. After a pass the
+     * command hands everything resettable back, the way a queue worker does
+     * between messages.
+     */
+    public function testAPassLeavesNothingBehindToAccumulate(): void
+    {
+        $kernel = self::bootKernel(['debug' => true]);
+        $this->anAuctionWithThreeEvents();
+
+        $holder = self::getContainer()->get('doctrine.debug_data_holder');
+        self::assertInstanceOf(DebugDataHolder::class, $holder);
+        self::assertNotSame([], $holder->getData(), 'Saving the auction ran queries, and they were recorded.');
+
+        $application = new Application($kernel);
+        $application->setAutoExit(false);
+        new ApplicationTester($application)->run(['command' => 'app:outbox:relay', '--once' => true]);
+
+        self::assertSame([], $holder->getData());
+    }
+
     private function anAuctionWithThreeEvents(): AuctionId
     {
         $id = AuctionId::generate();
@@ -159,6 +183,8 @@ final class OutboxRelayTest extends KernelTestCase
         return Auction::schedule(
             $id,
             $lotId,
+            Terms::any(),
+            Terms::increment(),
             Schedule::from(new DateTimeImmutable(self::OPENS), new DateTimeImmutable(self::ENDS)),
             SoftCloseRule::of(60, 90),
             new DateTimeImmutable('2026-12-17T09:00:00.000+00:00'),

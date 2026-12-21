@@ -46,6 +46,9 @@
   testFrameworkOptions: "--testsuite=Unit",
   logs: {
     text: "var/infection.log",
+    // Read by tools/bin/infection-no-timeouts, which fails the run when
+    // anything timed out: Infection itself counts a timeout as a kill.
+    summary: "var/infection-summary.log",
     stryker: { badge: "main" }
   },
   // Raised from 85/90 once the suite reached 96/100. A threshold left below

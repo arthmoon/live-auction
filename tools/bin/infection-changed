@@ -1,0 +1,32 @@
+#!/bin/sh
+# Mutation testing over the domain files that differ from origin/main:
+# committed on this branch, changed in the working tree, or not yet in git.
+#
+# The list is built here and handed to Infection, rather than left to its own
+# --git-diff options. Those pass the configured source directories to
+# `git diff` verbatim, and to git "src/*/Domain" is a pattern no file inside
+# those directories matches: the first attempt reported "no files in diff"
+# with three domain files changed. A diff of the committed history alone
+# would also miss every file not yet added — which, while working, is most of
+# the new ones.
+set -eu
+
+git config --global --add safe.directory "$(pwd)" 2>/dev/null || true
+
+base=$(git merge-base origin/main HEAD)
+
+files=$( {
+    git diff --name-only --diff-filter=AM "$base" -- 'src/*/Domain/*'
+    git ls-files --others --exclude-standard -- 'src/*/Domain/*'
+} | sort -u | paste -sd, -)
+
+if [ -z "$files" ]; then
+    echo "Nothing in the domain differs from origin/main, so there is nothing to mutate."
+    exit 0
+fi
+
+echo "Mutating what changed: $files"
+
+rm -f var/infection-summary.log
+vendor/bin/infection --threads=max --show-mutations --filter="$files" --ignore-msi-with-no-mutations
+tools/bin/infection-no-timeouts
