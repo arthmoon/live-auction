@@ -57,6 +57,16 @@ final class AuctionRejected extends DomainException
         return new self('This lot already has an auction that has not finished.');
     }
 
+    public static function incrementNotPositive(): self
+    {
+        return new self('A bid increment has to be more than nothing, or bidding never has to go anywhere.');
+    }
+
+    public static function incrementInAnotherCurrency(): self
+    {
+        return new self('A bid increment is set in the currency the lot is sold in.');
+    }
+
     public static function softCloseNotPositive(): self
     {
         return new self('A soft-close window and extension must both be more than nothing.');

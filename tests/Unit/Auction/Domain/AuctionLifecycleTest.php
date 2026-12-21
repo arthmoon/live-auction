@@ -15,6 +15,8 @@ use App\Auction\Domain\Model\AuctionStatus;
 use App\Auction\Domain\Model\LotId;
 use App\Auction\Domain\Model\Schedule;
 use App\Auction\Domain\Model\SoftCloseRule;
+use App\Shared\Domain\Money\Money;
+use App\Tests\Support\Auction\Terms;
 use DateTimeImmutable;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
@@ -43,11 +45,25 @@ final class AuctionLifecycleTest extends TestCase
         $id = AuctionId::generate();
         $lotId = LotId::generate();
 
-        $auction = Auction::schedule($id, $lotId, $this->schedule(), SoftCloseRule::of(60, 60), $this->at(self::ANNOUNCED));
+        $terms = Terms::startingAt(50000, 75000);
+
+        $auction = Auction::schedule(
+            $id,
+            $lotId,
+            $terms,
+            Money::ofMinor(1000, 'EUR'),
+            $this->schedule(),
+            SoftCloseRule::of(60, 60),
+            $this->at(self::ANNOUNCED),
+        );
 
         self::assertSame(AuctionStatus::Scheduled, $auction->status());
         self::assertTrue($auction->id()->equals($id));
         self::assertTrue($auction->lotId()->equals($lotId));
+        self::assertTrue($auction->sellerId()->equals($terms->sellerId));
+        self::assertTrue($auction->startingPrice()->equals(Money::ofMinor(50000, 'EUR')));
+        self::assertTrue($auction->reservePrice()?->equals(Money::ofMinor(75000, 'EUR')) ?? false);
+        self::assertTrue($auction->bidIncrement()->equals(Money::ofMinor(1000, 'EUR')));
         self::assertSame(self::OPENS, $auction->startsAt()->format(DATE_RFC3339_EXTENDED));
         self::assertSame(self::ENDS, $auction->endsAt()->format(DATE_RFC3339_EXTENDED));
         self::assertSame(self::ANNOUNCED, $auction->scheduledAt()->format(DATE_RFC3339_EXTENDED));
@@ -68,11 +84,46 @@ final class AuctionLifecycleTest extends TestCase
             [
                 'auctionId' => $id->value,
                 'lotId' => $lotId->value,
+                'startingPriceMinor' => 50000,
+                'bidIncrementMinor' => 1000,
+                'currency' => 'EUR',
                 'startsAt' => self::OPENS,
                 'endsAt' => self::ENDS,
             ],
             $event->payload(),
+            'Where bidding starts and how fast it climbs — and not the reserve: a reserve that is announced is not a reserve.',
         );
+    }
+
+    public function testALotWithoutAReserveIsAnAuctionWithoutOne(): void
+    {
+        self::assertNull($this->scheduled()->reservePrice());
+    }
+
+    /**
+     * Or bidding never has to go anywhere: every bid could repeat the last.
+     */
+    public function testAnIncrementOfNothingIsRefused(): void
+    {
+        $this->expectException(AuctionRejected::class);
+        $this->expectExceptionMessage('more than nothing');
+
+        $this->scheduledWithIncrement(Money::ofMinor(0, 'EUR'));
+    }
+
+    public function testTheSmallestIncrementIsOneMinorUnit(): void
+    {
+        $auction = $this->scheduledWithIncrement(Money::ofMinor(1, 'EUR'));
+
+        self::assertSame(1, $auction->bidIncrement()->minorAmount());
+    }
+
+    public function testAnIncrementInAnotherCurrencyIsRefused(): void
+    {
+        $this->expectException(AuctionRejected::class);
+        $this->expectExceptionMessage('currency the lot is sold in');
+
+        $this->scheduledWithIncrement(Money::ofMinor(1000, 'USD'));
     }
 
     /**
@@ -87,6 +138,8 @@ final class AuctionLifecycleTest extends TestCase
         Auction::schedule(
             AuctionId::generate(),
             LotId::generate(),
+            Terms::any(),
+            Terms::increment(),
             $this->schedule(),
             null,
             $this->at('2026-12-18T12:00:01.000+00:00'),
@@ -100,6 +153,8 @@ final class AuctionLifecycleTest extends TestCase
         Auction::schedule(
             AuctionId::generate(),
             LotId::generate(),
+            Terms::any(),
+            Terms::increment(),
             $this->schedule(),
             null,
             $this->at(self::OPENS),
@@ -267,11 +322,26 @@ final class AuctionLifecycleTest extends TestCase
         return Schedule::from($this->at(self::OPENS), $this->at(self::ENDS));
     }
 
+    private function scheduledWithIncrement(Money $increment): Auction
+    {
+        return Auction::schedule(
+            AuctionId::generate(),
+            LotId::generate(),
+            Terms::any(),
+            $increment,
+            $this->schedule(),
+            null,
+            $this->at(self::ANNOUNCED),
+        );
+    }
+
     private function scheduled(): Auction
     {
         return Auction::schedule(
             AuctionId::generate(),
             LotId::generate(),
+            Terms::any(),
+            Terms::increment(),
             $this->schedule(),
             SoftCloseRule::of(60, 60),
             $this->at(self::ANNOUNCED),

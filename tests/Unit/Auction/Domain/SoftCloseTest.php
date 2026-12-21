@@ -11,6 +11,7 @@ use App\Auction\Domain\Model\AuctionId;
 use App\Auction\Domain\Model\LotId;
 use App\Auction\Domain\Model\Schedule;
 use App\Auction\Domain\Model\SoftCloseRule;
+use App\Tests\Support\Auction\Terms;
 use DateTimeImmutable;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -349,6 +350,8 @@ final class SoftCloseTest extends TestCase
         return Auction::schedule(
             AuctionId::generate(),
             LotId::generate(),
+            Terms::any(),
+            Terms::increment(),
             Schedule::from($this->at(self::OPENS), $this->at(self::ENDS)),
             $rule,
             $this->at('2026-12-17T09:00:00.000+00:00'),

@@ -12,6 +12,8 @@ use App\Auction\Domain\Model\LotId;
 use App\Auction\Domain\Model\Schedule;
 use App\Auction\Domain\Model\SoftCloseRule;
 use App\Auction\Domain\Repository\AuctionRepository;
+use App\Shared\Domain\Money\Money;
+use App\Tests\Support\Auction\Terms;
 use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
@@ -68,6 +70,43 @@ final class AuctionPersistenceTest extends KernelTestCase
         self::assertSame(120, $rule->extensionSeconds);
     }
 
+    /**
+     * Four columns and a custom type. An auction is run on these, so one of
+     * them coming back as something else is a sale on terms nobody approved.
+     */
+    public function testTheTermsOfTheSaleSurviveTheRoundTrip(): void
+    {
+        self::bootKernel();
+        $id = AuctionId::generate();
+        $terms = Terms::startingAt(50000, 75000);
+
+        $this->save(Auction::schedule(
+            $id,
+            LotId::generate(),
+            $terms,
+            Money::ofMinor(2500, 'EUR'),
+            Schedule::from(new DateTimeImmutable(self::OPENS), new DateTimeImmutable(self::ENDS)),
+            null,
+            new DateTimeImmutable(self::ANNOUNCED),
+        ));
+        $read = $this->reread($id);
+
+        self::assertTrue($read->sellerId()->equals($terms->sellerId), 'As this context\'s SellerId.');
+        self::assertTrue($read->startingPrice()->equals(Money::ofMinor(50000, 'EUR')));
+        self::assertTrue($read->reservePrice()?->equals(Money::ofMinor(75000, 'EUR')) ?? false);
+        self::assertTrue($read->bidIncrement()->equals(Money::ofMinor(2500, 'EUR')));
+    }
+
+    public function testAnAuctionWithoutAReserveComesBackWithout(): void
+    {
+        self::bootKernel();
+        $id = AuctionId::generate();
+
+        $this->save($this->auction($id, LotId::generate(), null));
+
+        self::assertNull($this->reread($id)->reservePrice());
+    }
+
     public function testAnAuctionWithoutSoftCloseComesBackWithout(): void
     {
         self::bootKernel();
@@ -119,6 +158,8 @@ final class AuctionPersistenceTest extends KernelTestCase
         return Auction::schedule(
             $id,
             $lotId,
+            Terms::any(),
+            Terms::increment(),
             Schedule::from(new DateTimeImmutable(self::OPENS), new DateTimeImmutable(self::ENDS)),
             $rule,
             new DateTimeImmutable(self::ANNOUNCED),

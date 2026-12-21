@@ -17,6 +17,8 @@ final readonly class ScheduleAuction
         public string $lotId,
         public DateTimeImmutable $startsAt,
         public DateTimeImmutable $endsAt,
+        /** Minor units, in the currency the lot is sold in. The house's own number: the seller sets where bidding starts, not how fast it climbs. */
+        public int $bidIncrementMinor,
         public ?int $softCloseWindowSeconds = null,
         public ?int $softCloseExtensionSeconds = null,
     ) {}

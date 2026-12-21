@@ -10,6 +10,7 @@ use App\Auction\Domain\Model\LotId;
 use App\Auction\Domain\Model\Schedule;
 use App\Auction\Domain\Model\SoftCloseRule;
 use App\Auction\Domain\Repository\AuctionRepository;
+use App\Tests\Support\Auction\Terms;
 use DateTimeImmutable;
 use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
@@ -57,8 +58,11 @@ final class OutboxTest extends KernelTestCase
         self::assertSame(
             [
                 'auctionId' => $id->value,
+                'bidIncrementMinor' => 1000,
+                'currency' => 'EUR',
                 'endsAt' => self::ENDS,
                 'lotId' => $lotId->value,
+                'startingPriceMinor' => 50000,
                 'startsAt' => self::OPENS,
             ],
             $payload,
@@ -136,6 +140,8 @@ final class OutboxTest extends KernelTestCase
         return Auction::schedule(
             $id,
             $lotId,
+            Terms::any(),
+            Terms::increment(),
             Schedule::from(new DateTimeImmutable(self::OPENS), new DateTimeImmutable(self::ENDS)),
             SoftCloseRule::of(60, 90),
             new DateTimeImmutable(self::ANNOUNCED),

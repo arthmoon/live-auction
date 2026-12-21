@@ -15,6 +15,7 @@ use App\Auction\Domain\Model\Schedule;
 use App\Auction\Domain\Model\SoftCloseRule;
 use App\Shared\Domain\Clock\FrozenClock;
 use App\Tests\Support\Auction\InMemoryAuctionRepository;
+use App\Tests\Support\Auction\Terms;
 use DateTimeImmutable;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
@@ -53,6 +54,9 @@ final class GetAuctionSnapshotTest extends TestCase
         self::assertSame($auction->id()->value, $snapshot->id);
         self::assertSame($auction->lotId()->value, $snapshot->lotId);
         self::assertSame('scheduled', $snapshot->status);
+        self::assertSame(50000, $snapshot->startingPriceMinor);
+        self::assertSame(1000, $snapshot->bidIncrementMinor);
+        self::assertSame('EUR', $snapshot->currency);
         self::assertSame(self::OPENS, $snapshot->startsAt->format(DATE_RFC3339));
         self::assertSame(self::ENDS, $snapshot->endsAt->format(DATE_RFC3339));
         self::assertFalse($snapshot->takingBids);
@@ -112,6 +116,8 @@ final class GetAuctionSnapshotTest extends TestCase
         $auction = Auction::schedule(
             AuctionId::generate(),
             LotId::generate(),
+            Terms::any(),
+            Terms::increment(),
             Schedule::from(new DateTimeImmutable(self::OPENS), new DateTimeImmutable(self::ENDS)),
             $rule,
             new DateTimeImmutable('2026-12-17T08:00:00+00:00'),

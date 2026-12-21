@@ -9,6 +9,7 @@ use App\Auction\Domain\Model\AuctionId;
 use App\Auction\Domain\Model\LotId;
 use App\Auction\Domain\Model\Schedule;
 use App\Auction\Domain\Repository\AuctionRepository;
+use App\Tests\Support\Auction\Terms;
 use DateTimeImmutable;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
@@ -113,6 +114,8 @@ final class OverdueAuctionsTest extends KernelTestCase
         return Auction::schedule(
             AuctionId::generate(),
             LotId::generate(),
+            Terms::any(),
+            Terms::increment(),
             Schedule::from(new DateTimeImmutable($startsAt), new DateTimeImmutable($endsAt)),
             null,
             new DateTimeImmutable('2026-12-17T09:00:00+00:00'),

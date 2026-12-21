@@ -16,6 +16,7 @@ use App\Auction\Domain\Model\AuctionId;
 use App\Auction\Domain\Model\AuctionStatus;
 use App\Auction\Domain\Model\LotClearance;
 use App\Auction\Domain\Model\LotId;
+use App\Auction\Domain\Model\SaleTerms;
 use App\Auction\Domain\Model\SoftCloseRule;
 use App\Shared\Domain\Clock\FrozenClock;
 use App\Tests\Support\Auction\InMemoryAuctionRepository;
@@ -58,6 +59,8 @@ final class ScheduleAuctionTest extends TestCase
 
     private LotId $lotId;
 
+    private SaleTerms $terms;
+
     protected function setUp(): void
     {
         $this->auctions = new InMemoryAuctionRepository();
@@ -69,7 +72,8 @@ final class ScheduleAuctionTest extends TestCase
         $this->close = new CloseAuctionHandler($this->auctions, $this->clock);
 
         $this->lotId = LotId::generate();
-        $this->clearances->save(LotClearance::granted($this->lotId, Terms::any(), new DateTimeImmutable('2026-12-16T09:00:00+00:00')));
+        $this->terms = Terms::startingAt(50000, 75000);
+        $this->clearances->save(LotClearance::granted($this->lotId, $this->terms, new DateTimeImmutable('2026-12-16T09:00:00+00:00')));
     }
 
     public function testAnApprovedLotGoesOnTheCalendar(): void
@@ -82,10 +86,50 @@ final class ScheduleAuctionTest extends TestCase
         self::assertSame(self::OPENS, $auction->startsAt()->format(DATE_RFC3339));
         self::assertSame(self::ENDS, $auction->endsAt()->format(DATE_RFC3339));
         self::assertSame(self::NOW, $auction->scheduledAt()->format(DATE_RFC3339));
+        self::assertSame(1000, $auction->bidIncrement()->minorAmount());
+
         $rule = $auction->softClose();
         self::assertInstanceOf(SoftCloseRule::class, $rule);
         self::assertSame(60, $rule->windowSeconds);
         self::assertSame(90, $rule->extensionSeconds);
+    }
+
+    /**
+     * The seller's terms are taken as they were approved; nothing about them
+     * is in the request, so nothing about them can be changed by it.
+     */
+    public function testTheAuctionIsRunOnTheTermsTheLotWasApprovedOn(): void
+    {
+        $id = ($this->schedule)($this->aCommand(null, null));
+
+        $auction = $this->auctions->get($id);
+        self::assertTrue($auction->sellerId()->equals($this->terms->sellerId));
+        self::assertTrue($auction->startingPrice()->equals($this->terms->startingPrice));
+        self::assertSame(75000, $auction->reservePrice()?->minorAmount());
+    }
+
+    /**
+     * The request says how many minor units; in which currency is not the
+     * request's to say.
+     */
+    public function testTheIncrementIsInTheCurrencyOfTheSale(): void
+    {
+        $id = ($this->schedule)($this->aCommand(null, null));
+
+        self::assertSame('EUR', $this->auctions->get($id)->bidIncrement()->currency());
+    }
+
+    public function testAnIncrementOfNothingIsRefused(): void
+    {
+        $this->expectException(AuctionRejected::class);
+        $this->expectExceptionMessage('bid increment has to be more than nothing');
+
+        ($this->schedule)(new ScheduleAuction(
+            $this->lotId->value,
+            new DateTimeImmutable(self::OPENS),
+            new DateTimeImmutable(self::ENDS),
+            0,
+        ));
     }
 
     public function testASaleMayHaveNoSoftCloseAtAll(): void
@@ -130,6 +174,7 @@ final class ScheduleAuctionTest extends TestCase
             LotId::generate()->value,
             new DateTimeImmutable(self::OPENS),
             new DateTimeImmutable(self::ENDS),
+            1000,
         ));
     }
 
@@ -169,6 +214,7 @@ final class ScheduleAuctionTest extends TestCase
             $this->lotId->value,
             new DateTimeImmutable('2026-12-19T12:00:00+00:00'),
             new DateTimeImmutable('2026-12-19T13:00:00+00:00'),
+            1000,
         ));
 
         self::assertFalse($second->equals($first));
@@ -184,6 +230,7 @@ final class ScheduleAuctionTest extends TestCase
             $this->lotId->value,
             new DateTimeImmutable(self::OPENS),
             new DateTimeImmutable('2026-12-18T12:00:30+00:00'),
+            1000,
         ));
     }
 
@@ -285,6 +332,7 @@ final class ScheduleAuctionTest extends TestCase
             $this->lotId->value,
             new DateTimeImmutable(self::OPENS),
             new DateTimeImmutable(self::ENDS),
+            1000,
             $window,
             $extension,
         );

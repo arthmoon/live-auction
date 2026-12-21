@@ -19,6 +19,14 @@ final class Terms
         return self::startingAt(50000);
     }
 
+    /**
+     * Ten euros, in the currency of the terms above.
+     */
+    public static function increment(): Money
+    {
+        return Money::ofMinor(1000, 'EUR');
+    }
+
     public static function startingAt(int $minor, ?int $reserveMinor = null): SaleTerms
     {
         return SaleTerms::of(

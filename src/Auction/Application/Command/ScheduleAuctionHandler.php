@@ -13,6 +13,7 @@ use App\Auction\Domain\Model\Schedule;
 use App\Auction\Domain\Model\SoftCloseRule;
 use App\Auction\Domain\Repository\AuctionRepository;
 use App\Auction\Domain\Repository\LotClearanceRepository;
+use App\Shared\Domain\Money\Money;
 use Psr\Clock\ClockInterface;
 
 /**
@@ -43,7 +44,9 @@ final readonly class ScheduleAuctionHandler
         // Nothing heard about a lot is the same answer as "withdrawn": this
         // context sells what it has been told it may sell, and silence is
         // not permission.
-        if (!$this->clearances->forLot($lotId)?->saleTerms() instanceof SaleTerms) {
+        $terms = $this->clearances->forLot($lotId)?->saleTerms();
+
+        if (!$terms instanceof SaleTerms) {
             throw AuctionRejected::lotNotCleared();
         }
 
@@ -54,6 +57,8 @@ final readonly class ScheduleAuctionHandler
         $auction = Auction::schedule(
             AuctionId::generate(),
             $lotId,
+            $terms,
+            Money::ofMinor($command->bidIncrementMinor, $terms->startingPrice->currency()),
             Schedule::from($command->startsAt, $command->endsAt),
             $this->softClose($command),
             $this->clock->now(),

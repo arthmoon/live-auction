@@ -14,6 +14,7 @@ use App\Auction\Domain\Model\LotId;
 use App\Auction\Domain\Model\Schedule;
 use App\Shared\Domain\Clock\FrozenClock;
 use App\Tests\Support\Auction\InMemoryAuctionRepository;
+use App\Tests\Support\Auction\Terms;
 use App\Tests\Support\Catalog\CollectingBus;
 use DateTimeImmutable;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -167,6 +168,8 @@ final class SweepOverdueAuctionsTest extends TestCase
         $auction = Auction::schedule(
             AuctionId::generate(),
             LotId::generate(),
+            Terms::any(),
+            Terms::increment(),
             Schedule::from(new DateTimeImmutable(self::OPENS), new DateTimeImmutable(self::ENDS)),
             null,
             new DateTimeImmutable('2026-12-17T09:00:00+00:00'),

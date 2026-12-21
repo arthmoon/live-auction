@@ -19,6 +19,20 @@
              comes back as Auction's LotId and not Catalog's. -->
         <field name="lotId" type="auction_lot_id" column="lot_id" nullable="false"/>
 
+        <!-- The terms the lot was approved on, copied in when the auction is
+             scheduled and never changed after: an auction is run on the
+             terms it was announced with. The seller is here so that their
+             own bids can be refused. -->
+        <field name="sellerId" type="auction_seller_id" column="seller_id" nullable="false"/>
+
+        <!-- Minor units and a currency, not one opaque value, and integer
+             rather than bigint — both for the reasons given on Catalog's
+             Lot mapping. -->
+        <field name="startingPriceMinor" type="integer" column="starting_price_minor" nullable="false"/>
+        <field name="reservePriceMinor" type="integer" column="reserve_price_minor" nullable="true"/>
+        <field name="bidIncrementMinor" type="integer" column="bid_increment_minor" nullable="false"/>
+        <field name="currency" type="string" length="3" column="currency" nullable="false"/>
+
         <!-- Two columns rather than one Schedule, because the sweeper asks
              the database which auctions have run out of time, and a question
              like that has to be answerable in SQL. ends_at also moves. -->

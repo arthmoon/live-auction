@@ -10,7 +10,10 @@ namespace App\Shared\Contract\Auction;
  */
 final class AuctionEvents
 {
-    /** Payload: auctionId, lotId, startsAt, endsAt. */
+    /**
+     * Payload: auctionId, lotId, startingPriceMinor, bidIncrementMinor,
+     * currency, startsAt, endsAt.
+     */
     public const string SCHEDULED = 'auction.scheduled';
 
     /** Payload: auctionId, previousEndsAt, endsAt. */

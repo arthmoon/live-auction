@@ -65,6 +65,7 @@ final readonly class AuctionController
                 \is_string($payload['lotId'] ?? null) ? $payload['lotId'] : '',
                 $this->moment($payload, 'startsAt'),
                 $this->moment($payload, 'endsAt'),
+                $this->wholeNumber($payload, 'bidIncrementMinor'),
                 \is_array($softClose) ? $this->seconds($softClose, 'windowSeconds') : null,
                 \is_array($softClose) ? $this->seconds($softClose, 'extensionSeconds') : null,
             ));
@@ -111,6 +112,9 @@ final readonly class AuctionController
             'id' => $snapshot->id,
             'lotId' => $snapshot->lotId,
             'status' => $snapshot->status,
+            'startingPriceMinor' => $snapshot->startingPriceMinor,
+            'bidIncrementMinor' => $snapshot->bidIncrementMinor,
+            'currency' => $snapshot->currency,
             'startsAt' => $this->format($snapshot->startsAt),
             'endsAt' => $this->format($snapshot->endsAt),
             'takingBids' => $snapshot->takingBids,
@@ -149,6 +153,26 @@ final readonly class AuctionController
         }
 
         return new DateTimeImmutable($value);
+    }
+
+    /**
+     * An integer in the JSON, not a string that looks like one and not a
+     * number with a fraction. Money arrives as minor units precisely so that
+     * no float is ever involved, and "1000.0" is where one gets back in.
+     *
+     * @param array<string, mixed> $payload
+     *
+     * @throws InvalidArgumentException
+     */
+    private function wholeNumber(array $payload, string $key): int
+    {
+        $value = $payload[$key] ?? null;
+
+        if (!\is_int($value)) {
+            throw new InvalidArgumentException(\sprintf('%s must be a whole number of minor units.', $key));
+        }
+
+        return $value;
     }
 
     /**

@@ -47,7 +47,7 @@ final class AuctionSchedulingTest extends KernelTestCase
 
         $handler = self::getContainer()->get(ScheduleAuctionHandler::class);
         self::assertInstanceOf(ScheduleAuctionHandler::class, $handler);
-        $auctionId = $handler(new ScheduleAuction($lotId->value, $startsAt, $endsAt, 60, 90));
+        $auctionId = $handler(new ScheduleAuction($lotId->value, $startsAt, $endsAt, 1000, 60, 90));
 
         $this->relayAndDeliverEvents();
 
@@ -100,6 +100,8 @@ final class AuctionSchedulingTest extends KernelTestCase
         return Auction::schedule(
             AuctionId::generate(),
             $lotId,
+            Terms::any(),
+            Terms::increment(),
             Schedule::from(new DateTimeImmutable('+1 hour'), new DateTimeImmutable('+2 hours')),
             null,
             new DateTimeImmutable(),

@@ -43,6 +43,7 @@ final class AuctionApiTest extends WebTestCase
             'lotId' => $lotId->value,
             'startsAt' => $startsAt->format(DATE_RFC3339_EXTENDED),
             'endsAt' => $endsAt->format(DATE_RFC3339_EXTENDED),
+            'bidIncrementMinor' => 1000,
             'softClose' => ['windowSeconds' => 60, 'extensionSeconds' => 90],
         ], $admin);
 
@@ -60,6 +61,10 @@ final class AuctionApiTest extends WebTestCase
         self::assertSame($id, $snapshot['id'] ?? null);
         self::assertSame($lotId->value, $snapshot['lotId'] ?? null);
         self::assertSame('scheduled', $snapshot['status'] ?? null);
+        self::assertSame(50000, $snapshot['startingPriceMinor'] ?? null);
+        self::assertSame(1000, $snapshot['bidIncrementMinor'] ?? null);
+        self::assertSame('EUR', $snapshot['currency'] ?? null);
+        self::assertArrayNotHasKey('reservePriceMinor', $snapshot, 'Anyone may read this, so the reserve is not in it.');
         self::assertSame($startsAt->format(DATE_RFC3339_EXTENDED), $snapshot['startsAt'] ?? null);
         self::assertSame($endsAt->format(DATE_RFC3339_EXTENDED), $snapshot['endsAt'] ?? null);
         self::assertFalse($snapshot['takingBids'] ?? null);
@@ -167,6 +172,13 @@ final class AuctionApiTest extends WebTestCase
         yield 'a date and no time' => [['endsAt' => '2027-01-01']];
         yield 'an end that is not text' => [['endsAt' => 1_800_000_000]];
         yield 'a lot id that is not an id' => [['lotId' => 'the-ming-vase']];
+        yield 'no increment' => [['bidIncrementMinor' => null]];
+        yield 'an increment as text' => [['bidIncrementMinor' => '1000']];
+        // Money arrives as minor units precisely so that no float is ever
+        // involved, and this is where one would get back in. Not 1000.0:
+        // json_encode drops a zero fraction unless told otherwise, so that
+        // case sent a plain 1000 and tested nothing.
+        yield 'an increment with a fraction' => [['bidIncrementMinor' => 1000.5]];
         yield 'a window in words' => [['softClose' => ['windowSeconds' => 'sixty', 'extensionSeconds' => 90]]];
     }
 
@@ -224,6 +236,7 @@ final class AuctionApiTest extends WebTestCase
             'lotId' => $lotId->value,
             'startsAt' => new DateTimeImmutable('+1 hour')->format(DATE_RFC3339_EXTENDED),
             'endsAt' => new DateTimeImmutable('+2 hours')->format(DATE_RFC3339_EXTENDED),
+            'bidIncrementMinor' => 1000,
         ];
     }
 
