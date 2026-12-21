@@ -17,6 +17,7 @@ use App\Auction\Domain\Repository\AuctionRepository;
 use App\Auction\Domain\Repository\LotClearanceRepository;
 use App\Shared\Contract\IntegrationEvent;
 use App\Shared\Infrastructure\Outbox\OutboxRelay;
+use App\Tests\Support\Auction\Terms;
 use DateTimeImmutable;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
@@ -89,7 +90,7 @@ final class AuctionSchedulingTest extends KernelTestCase
 
         $clearances = self::getContainer()->get(LotClearanceRepository::class);
         self::assertInstanceOf(LotClearanceRepository::class, $clearances);
-        $clearances->save(LotClearance::granted($lotId, new DateTimeImmutable('-1 day')));
+        $clearances->save(LotClearance::granted($lotId, Terms::any(), new DateTimeImmutable('-1 day')));
 
         return $lotId;
     }

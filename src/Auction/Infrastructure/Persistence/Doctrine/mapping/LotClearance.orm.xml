@@ -18,6 +18,12 @@
 
         <field name="cleared" type="boolean" column="cleared" nullable="false"/>
 
+        <!-- Null only for a lot whose withdrawal was heard before its
+             approval: there is a record that it may not be sold, and no
+             terms were ever received for it. One column, for the reason
+             given on the soft-close rule. -->
+        <field name="terms" type="auction_sale_terms" column="terms" nullable="true"/>
+
         <!-- When the last thing heard actually happened, not when it got
              here. An event that is not newer than this is ignored, which is
              what makes redelivery and reordering harmless. -->

@@ -6,6 +6,7 @@ namespace App\Auction\Application\Subscriber;
 
 use App\Auction\Domain\Model\LotClearance;
 use App\Auction\Domain\Model\LotId;
+use App\Auction\Domain\Model\SaleTerms;
 use App\Auction\Domain\Repository\LotClearanceRepository;
 use App\Shared\Contract\Catalog\CatalogEvents;
 use App\Shared\Contract\IntegrationEvent;
@@ -49,14 +50,21 @@ final readonly class TrackLotClearance
         $id = LotId::fromString($lotId);
         $clearance = $this->clearances->forLot($id);
 
-        if (!$clearance instanceof LotClearance) {
-            $clearance = $cleared
-                ? LotClearance::granted($id, $event->occurredAt)
-                : LotClearance::revoked($id, $event->occurredAt);
-        } elseif ($cleared) {
-            $clearance->grant($event->occurredAt);
-        } else {
+        if ($cleared) {
+            // Read before anything is written. Terms that cannot be read are
+            // the same broken contract as a missing lot id, and are thrown
+            // the same way.
+            $terms = SaleTerms::fromArray($event->payload);
+
+            if ($clearance instanceof LotClearance) {
+                $clearance->grant($terms, $event->occurredAt);
+            } else {
+                $clearance = LotClearance::granted($id, $terms, $event->occurredAt);
+            }
+        } elseif ($clearance instanceof LotClearance) {
             $clearance->revoke($event->occurredAt);
+        } else {
+            $clearance = LotClearance::revoked($id, $event->occurredAt);
         }
 
         $this->clearances->save($clearance);

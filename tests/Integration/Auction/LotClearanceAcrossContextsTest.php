@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Tests\Integration\Auction;
 
+use App\Auction\Domain\Model\LotClearance;
 use App\Auction\Domain\Model\LotId as AuctionLotId;
+use App\Auction\Domain\Model\SaleTerms;
 use App\Auction\Domain\Repository\LotClearanceRepository;
 use App\Catalog\Domain\Model\CategoryId;
 use App\Catalog\Domain\Model\Lot;
@@ -50,7 +52,18 @@ final class LotClearanceAcrossContextsTest extends KernelTestCase
         $this->lots()->save($lot);
         $this->deliverEverything();
 
-        self::assertTrue($this->clearances()->forLot($asAuctionSeesIt)?->allowsSale());
+        $clearance = $this->clearances()->forLot($asAuctionSeesIt);
+        self::assertInstanceOf(LotClearance::class, $clearance);
+        self::assertTrue($clearance->allowsSale());
+
+        // And on the terms the seller set: the price crossed the boundary
+        // inside the event, since Auction has no other way to learn it.
+        $terms = $clearance->saleTerms();
+        self::assertInstanceOf(SaleTerms::class, $terms);
+        self::assertSame($lot->sellerId()->value, $terms->sellerId->value);
+        self::assertSame(50000, $terms->startingPrice->minorAmount());
+        self::assertSame('EUR', $terms->startingPrice->currency());
+        self::assertNull($terms->reservePrice);
 
         $lot->withdraw(new DateTimeImmutable('2026-12-18T11:00:00+00:00'));
         $this->lots()->save($lot);

@@ -20,6 +20,7 @@ use App\Auction\Domain\Model\SoftCloseRule;
 use App\Shared\Domain\Clock\FrozenClock;
 use App\Tests\Support\Auction\InMemoryAuctionRepository;
 use App\Tests\Support\Auction\InMemoryLotClearanceRepository;
+use App\Tests\Support\Auction\Terms;
 use DateTimeImmutable;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -68,7 +69,7 @@ final class ScheduleAuctionTest extends TestCase
         $this->close = new CloseAuctionHandler($this->auctions, $this->clock);
 
         $this->lotId = LotId::generate();
-        $this->clearances->save(LotClearance::granted($this->lotId, new DateTimeImmutable('2026-12-16T09:00:00+00:00')));
+        $this->clearances->save(LotClearance::granted($this->lotId, Terms::any(), new DateTimeImmutable('2026-12-16T09:00:00+00:00')));
     }
 
     public function testAnApprovedLotGoesOnTheCalendar(): void

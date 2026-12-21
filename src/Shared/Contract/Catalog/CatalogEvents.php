@@ -17,7 +17,10 @@ namespace App\Shared\Contract\Catalog;
  */
 final class CatalogEvents
 {
-    /** Payload: lotId, sellerId. */
+    /**
+     * Payload: lotId, sellerId, startingPriceMinor, currency,
+     * reservePriceMinor (null when the lot has no reserve).
+     */
     public const string LOT_APPROVED = 'catalog.lot_approved';
 
     /** Payload: lotId, sellerId. */

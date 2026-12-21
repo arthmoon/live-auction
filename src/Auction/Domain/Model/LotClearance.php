@@ -28,12 +28,13 @@ final class LotClearance
     private function __construct(
         private readonly LotId $lotId,
         private bool $cleared,
+        private ?SaleTerms $terms,
         private DateTimeImmutable $asOf,
     ) {}
 
-    public static function granted(LotId $lotId, DateTimeImmutable $at): self
+    public static function granted(LotId $lotId, SaleTerms $terms, DateTimeImmutable $at): self
     {
-        return new self($lotId, true, $at);
+        return new self($lotId, true, $terms, $at);
     }
 
     /**
@@ -43,22 +44,52 @@ final class LotClearance
      */
     public static function revoked(LotId $lotId, DateTimeImmutable $at): self
     {
-        return new self($lotId, false, $at);
+        return new self($lotId, false, null, $at);
     }
 
-    public function grant(DateTimeImmutable $at): void
+    /**
+     * An approval always brings the terms it approved. A lot approved a
+     * second time, after being withdrawn and revised, is sold on the new
+     * ones.
+     */
+    public function grant(SaleTerms $terms, DateTimeImmutable $at): void
     {
-        $this->hear(true, $at);
+        if (!$this->isNews($at)) {
+            return;
+        }
+
+        $this->cleared = true;
+        $this->terms = $terms;
+        $this->asOf = $at;
     }
 
+    /**
+     * The terms are kept. They are no longer an offer, but they are still
+     * the last thing that was approved, and nothing is gained by forgetting.
+     */
     public function revoke(DateTimeImmutable $at): void
     {
-        $this->hear(false, $at);
+        if (!$this->isNews($at)) {
+            return;
+        }
+
+        $this->cleared = false;
+        $this->asOf = $at;
     }
 
     public function allowsSale(): bool
     {
         return $this->cleared;
+    }
+
+    /**
+     * The terms a lot may be sold on right now, or null if it may not be
+     * sold. One question rather than two, so that nobody can ask "is it
+     * cleared?" and then read terms that have since stopped applying.
+     */
+    public function saleTerms(): ?SaleTerms
+    {
+        return $this->cleared ? $this->terms : null;
     }
 
     public function lotId(): LotId
@@ -77,13 +108,8 @@ final class LotClearance
      * the same answer every time, which a tie needs more than it needs to be
      * right.
      */
-    private function hear(bool $cleared, DateTimeImmutable $at): void
+    private function isNews(DateTimeImmutable $at): bool
     {
-        if ($at <= $this->asOf) {
-            return;
-        }
-
-        $this->cleared = $cleared;
-        $this->asOf = $at;
+        return $at > $this->asOf;
     }
 }

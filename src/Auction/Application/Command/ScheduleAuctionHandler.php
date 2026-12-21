@@ -8,6 +8,7 @@ use App\Auction\Domain\Exception\AuctionRejected;
 use App\Auction\Domain\Model\Auction;
 use App\Auction\Domain\Model\AuctionId;
 use App\Auction\Domain\Model\LotId;
+use App\Auction\Domain\Model\SaleTerms;
 use App\Auction\Domain\Model\Schedule;
 use App\Auction\Domain\Model\SoftCloseRule;
 use App\Auction\Domain\Repository\AuctionRepository;
@@ -42,7 +43,7 @@ final readonly class ScheduleAuctionHandler
         // Nothing heard about a lot is the same answer as "withdrawn": this
         // context sells what it has been told it may sell, and silence is
         // not permission.
-        if (true !== $this->clearances->forLot($lotId)?->allowsSale()) {
+        if (!$this->clearances->forLot($lotId)?->saleTerms() instanceof SaleTerms) {
             throw AuctionRejected::lotNotCleared();
         }
 

@@ -137,7 +137,14 @@ final class Lot extends AggregateRoot
         $this->status = LotStatus::Approved;
         $this->decidedAt = $at;
 
-        $this->recordThat(new LotApproved($this->id->value, $this->sellerId->value, $at));
+        $this->recordThat(new LotApproved(
+            $this->id->value,
+            $this->sellerId->value,
+            $this->startingPriceMinor,
+            $this->currency,
+            $this->reservePriceMinor,
+            $at,
+        ));
     }
 
     /**

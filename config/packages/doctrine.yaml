@@ -47,6 +47,7 @@ doctrine:
             auction_id: App\Auction\Infrastructure\Persistence\Doctrine\Type\AuctionIdType
             auction_lot_id: App\Auction\Infrastructure\Persistence\Doctrine\Type\AuctionLotIdType
             auction_soft_close: App\Auction\Infrastructure\Persistence\Doctrine\Type\SoftCloseRuleType
+            auction_sale_terms: App\Auction\Infrastructure\Persistence\Doctrine\Type\SaleTermsType
 
     orm:
         auto_generate_proxy_classes: '%kernel.debug%'

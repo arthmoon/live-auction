@@ -15,8 +15,6 @@ parameters:
       collectors: [{ type: directory, value: src/Catalog/.* }]
     - name: Auction
       collectors: [{ type: directory, value: src/Auction/.* }]
-    - name: Bidding
-      collectors: [{ type: directory, value: src/Bidding/.* }]
     - name: Live
       collectors: [{ type: directory, value: src/Live/.* }]
     - name: Chat
@@ -33,7 +31,6 @@ parameters:
     Identity: [Shared]
     Catalog: [Shared]
     Auction: [Shared]
-    Bidding: [Shared]
     Live: [Shared]
     Chat: [Shared]
     Settlement: [Shared]

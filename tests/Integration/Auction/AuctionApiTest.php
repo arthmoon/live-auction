@@ -14,6 +14,7 @@ use App\Identity\Domain\Model\Role;
 use App\Identity\Domain\Model\User;
 use App\Identity\Domain\Model\UserId;
 use App\Identity\Domain\Repository\UserRepository;
+use App\Tests\Support\Auction\Terms;
 use DateTimeImmutable;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
@@ -209,7 +210,7 @@ final class AuctionApiTest extends WebTestCase
 
         $clearances = self::getContainer()->get(LotClearanceRepository::class);
         self::assertInstanceOf(LotClearanceRepository::class, $clearances);
-        $clearances->save(LotClearance::granted($lotId, new DateTimeImmutable('-1 day')));
+        $clearances->save(LotClearance::granted($lotId, Terms::any(), new DateTimeImmutable('-1 day')));
 
         return $lotId;
     }

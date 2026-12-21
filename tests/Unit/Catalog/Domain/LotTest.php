@@ -168,7 +168,7 @@ final class LotTest extends TestCase
 
     public function testApprovingAnnouncesIt(): void
     {
-        $lot = $this->underReview();
+        $lot = $this->underReview(50000, 75000);
 
         $lot->approve(new DateTimeImmutable(self::LATER));
 
@@ -182,9 +182,32 @@ final class LotTest extends TestCase
         self::assertSame($lot->id()->value, $events[0]->aggregateId());
         self::assertSame(self::LATER, $events[0]->occurredAt()->format(DATE_RFC3339));
         self::assertSame(
-            ['lotId' => $lot->id()->value, 'sellerId' => $lot->sellerId()->value],
+            [
+                'lotId' => $lot->id()->value,
+                'sellerId' => $lot->sellerId()->value,
+                'startingPriceMinor' => 50000,
+                'currency' => 'EUR',
+                'reservePriceMinor' => 75000,
+            ],
             $events[0]->payload(),
         );
+    }
+
+    /**
+     * Null, and present: "no reserve" is something the listener is told, not
+     * something it has to infer from a missing key.
+     */
+    public function testAnApprovalOfALotWithoutAReserveSaysSo(): void
+    {
+        $lot = $this->underReview();
+
+        $lot->approve(new DateTimeImmutable(self::LATER));
+
+        $events = $lot->releaseEvents();
+        self::assertCount(1, $events);
+        $payload = $events[0]->payload();
+        self::assertArrayHasKey('reservePriceMinor', $payload);
+        self::assertNull($payload['reservePriceMinor']);
     }
 
     public function testRejectingCarriesTheReasonToWhoeverWillSendTheEmail(): void
@@ -372,9 +395,9 @@ final class LotTest extends TestCase
         );
     }
 
-    private function underReview(): Lot
+    private function underReview(int $startingMinor = 50000, ?int $reserveMinor = null): Lot
     {
-        $lot = $this->draft();
+        $lot = $this->draft($startingMinor, $reserveMinor);
         $lot->submitForReview(new DateTimeImmutable(self::AT));
         $lot->releaseEvents();
 
