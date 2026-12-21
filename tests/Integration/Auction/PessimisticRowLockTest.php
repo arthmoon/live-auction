@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Integration\Auction;
 
 use App\Auction\Domain\Exception\AuctionNotFound;
+use App\Auction\Domain\Exception\BidRejected;
 use App\Auction\Domain\Model\Auction;
 use App\Auction\Domain\Model\AuctionId;
 use App\Auction\Domain\Model\BidderId;
@@ -147,6 +148,28 @@ final class PessimisticRowLockTest extends KernelTestCase
             $this->em()->getConnection()->fetchOne("SELECT COUNT(*) FROM outbox WHERE aggregate_id = :id AND event_name = 'auction.bid_accepted'", ['id' => $id->value]),
             'Nor was the bid announced.',
         );
+    }
+
+    /**
+     * A refused bid is an ordinary answer. The first version of this lock
+     * used the entity manager's own wrapInTransaction(), which closes the
+     * entity manager on any exception — so one refusal left the process
+     * unable to use the database through Doctrine at all.
+     */
+    public function testARefusedBidLeavesTheEntityManagerUsable(): void
+    {
+        self::bootKernel();
+        $id = $this->aLiveAuction();
+
+        try {
+            $this->lock()->serialize($id, static function (Auction $auction): void {
+                $auction->placeBid(BidId::generate(), BidderId::generate(), Money::ofMinor(1, 'EUR'), new DateTimeImmutable());
+            });
+        } catch (BidRejected) {
+        }
+
+        self::assertTrue($this->em()->isOpen());
+        self::assertSame(0, $this->auctions()->get($id)->bidCount());
     }
 
     public function testAnAuctionThatIsNotThere(): void

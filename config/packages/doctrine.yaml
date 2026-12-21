@@ -8,7 +8,11 @@ doctrine:
         # queue table and Doctrine its migration log; without this filter every
         # `migrations:diff` would helpfully offer to drop them, and sooner or
         # later someone would say yes.
-        schema_filter: '~^(?!messenger_messages)~'
+        #
+        # idempotency_keys is ours but written with SQL on purpose (see
+        # IdempotentRequests), so it lives in a hand-written migration and is
+        # left out of comparisons with the mapping, like the queue table.
+        schema_filter: '~^(?!(messenger_messages|idempotency_keys)$)~'
 
         # Schema comparison reads the database back and asks DBAL which type a
         # column is. Left alone it answers "datetimetz" for a timestamptz

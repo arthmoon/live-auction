@@ -448,6 +448,12 @@ final class AuctionApiTest extends WebTestCase
             $server['HTTP_AUTHORIZATION'] = 'Bearer ' . $token;
         }
 
+        // Bids require one; a fresh key per request is what a client that
+        // never retries would send.
+        if (str_ends_with($path, '/bids')) {
+            $server['HTTP_IDEMPOTENCY_KEY'] = bin2hex(random_bytes(8));
+        }
+
         $client->request('POST', $path, server: $server, content: null === $body ? '' : json_encode($body, JSON_THROW_ON_ERROR));
     }
 

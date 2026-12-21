@@ -14,6 +14,7 @@ use App\Auction\Domain\Exception\AuctionRejected;
 use App\Auction\Domain\Exception\BidRejected;
 use App\Auction\Domain\Model\AuctionId;
 use App\Shared\Contract\Identity\AuthenticatedUser;
+use App\Shared\Infrastructure\Http\Idempotency\IdempotentRequests;
 use DateTimeImmutable;
 use DateTimeInterface;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
@@ -54,6 +55,7 @@ final readonly class AuctionController
         private MessageBusInterface $commandBus,
         #[Target('query.bus')]
         private MessageBusInterface $queryBus,
+        private IdempotentRequests $idempotency,
     ) {}
 
     #[Route('/api/auctions', name: 'auction_schedule', methods: ['POST'])]
@@ -147,6 +149,20 @@ final readonly class AuctionController
     #[Route('/api/auctions/{id}/bids', name: 'auction_place_bid', methods: ['POST'])]
     #[IsGranted('ROLE_BIDDER')]
     public function bid(string $id, #[CurrentUser] AuthenticatedUser $user, Request $request): JsonResponse
+    {
+        // A bid has to be safe to send twice: one that timed out on the way
+        // back was either taken or not, and the bidder cannot tell which.
+        // The fingerprint is the request as sent — the same key with a
+        // different auction or amount is a different request.
+        return $this->idempotency->handle(
+            $user->id(),
+            $request->headers->get(IdempotentRequests::HEADER),
+            $request->getMethod() . ' ' . $request->getPathInfo() . "\n" . $request->getContent(),
+            fn(): JsonResponse => $this->placeBid($id, $user, $request),
+        );
+    }
+
+    private function placeBid(string $id, AuthenticatedUser $user, Request $request): JsonResponse
     {
         /** @var array<string, mixed> $payload */
         $payload = $request->toArray();

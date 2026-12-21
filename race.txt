@@ -1,0 +1,27 @@
+ Container live_auction-postgres-1  Running
+ Container live_auction-redis-1  Running
+original 201 {"bidId":"01a297b5-11f6-7048-8b87-edbe54bdbaf0","sequence":1}
+replayed 201 {"bidId":"01a297b5-11f6-7048-8b87-edbe54bdbaf0","sequence":1}
+replayed 201 {"bidId":"01a297b5-11f6-7048-8b87-edbe54bdbaf0","sequence":1}
+replayed 201 {"bidId":"01a297b5-11f6-7048-8b87-edbe54bdbaf0","sequence":1}
+replayed 201 {"bidId":"01a297b5-11f6-7048-8b87-edbe54bdbaf0","sequence":1}
+replayed 201 {"bidId":"01a297b5-11f6-7048-8b87-edbe54bdbaf0","sequence":1}
+replayed 201 {"bidId":"01a297b5-11f6-7048-8b87-edbe54bdbaf0","sequence":1}
+replayed 201 {"bidId":"01a297b5-11f6-7048-8b87-edbe54bdbaf0","sequence":1}
+replayed 201 {"bidId":"01a297b5-11f6-7048-8b87-edbe54bdbaf0","sequence":1}
+replayed 201 {"bidId":"01a297b5-11f6-7048-8b87-edbe54bdbaf0","sequence":1}
+replayed 201 {"bidId":"01a297b5-11f6-7048-8b87-edbe54bdbaf0","sequence":1}
+replayed 201 {"bidId":"01a297b5-11f6-7048-8b87-edbe54bdbaf0","sequence":1}
+replayed 201 {"bidId":"01a297b5-11f6-7048-8b87-edbe54bdbaf0","sequence":1}
+replayed 201 {"bidId":"01a297b5-11f6-7048-8b87-edbe54bdbaf0","sequence":1}
+replayed 201 {"bidId":"01a297b5-11f6-7048-8b87-edbe54bdbaf0","sequence":1}
+replayed 201 {"bidId":"01a297b5-11f6-7048-8b87-edbe54bdbaf0","sequence":1}
+replayed 201 {"bidId":"01a297b5-11f6-7048-8b87-edbe54bdbaf0","sequence":1}
+replayed 201 {"bidId":"01a297b5-11f6-7048-8b87-edbe54bdbaf0","sequence":1}
+replayed 201 {"bidId":"01a297b5-11f6-7048-8b87-edbe54bdbaf0","sequence":1}
+replayed 201 {"bidId":"01a297b5-11f6-7048-8b87-edbe54bdbaf0","sequence":1}
+
+bids written: 1
+sequences:    1
+auction:      bid_count=1 price=50000
+cleaned up

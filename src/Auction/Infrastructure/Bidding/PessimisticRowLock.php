@@ -11,6 +11,7 @@ use App\Auction\Domain\Model\AuctionId;
 use App\Auction\Infrastructure\Persistence\Doctrine\Type\AuctionIdType;
 use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
+use Throwable;
 
 /**
  * Strategy B of the plan, and the first: SELECT ... FOR UPDATE on the
@@ -42,32 +43,68 @@ final readonly class PessimisticRowLock implements BidSerialization
 {
     public function __construct(private EntityManagerInterface $em) {}
 
+    /**
+     * The transaction is opened and closed here by hand, not with the entity
+     * manager's wrapInTransaction(). That one closes the entity manager on
+     * any exception at all — including a refused bid, which is an ordinary
+     * answer — and a closed entity manager stays closed for the rest of the
+     * process. A rollback and a cleared unit of work are what a failure here
+     * actually calls for.
+     */
     public function serialize(AuctionId $id, callable $work): mixed
     {
-        return $this->em->wrapInTransaction(function () use ($id, $work): mixed {
-            $this->forgetLoadedCopyOf($id);
+        $connection = $this->em->getConnection();
+        $connection->beginTransaction();
 
-            $auction = $this->em->createQueryBuilder()
-                ->select('a')
-                ->from(Auction::class, 'a')
-                ->where('a.id = :id')
-                ->setParameter('id', $id, AuctionIdType::NAME)
-                ->getQuery()
-                ->setLockMode(LockMode::PESSIMISTIC_WRITE)
-                ->getOneOrNullResult();
-
-            if (!$auction instanceof Auction) {
-                throw AuctionNotFound::withId($id);
-            }
-
-            $result = $work($auction);
-
-            // wrapInTransaction flushes too; persisting here is what makes
-            // the auction part of that flush however it was obtained.
-            $this->em->persist($auction);
+        try {
+            $result = $this->decide($id, $work);
+            $this->em->flush();
+            $connection->commit();
 
             return $result;
-        });
+        } catch (Throwable $e) {
+            $connection->rollBack();
+
+            // Whatever the work changed or handed over to be written is in
+            // the unit of work and must not be written by somebody else's
+            // flush later.
+            $this->em->clear();
+
+            throw $e;
+        }
+    }
+
+    /**
+     * @template T
+     *
+     * @param callable(Auction): T $work
+     *
+     * @return T
+     */
+    private function decide(AuctionId $id, callable $work): mixed
+    {
+        $this->forgetLoadedCopyOf($id);
+
+        $auction = $this->em->createQueryBuilder()
+            ->select('a')
+            ->from(Auction::class, 'a')
+            ->where('a.id = :id')
+            ->setParameter('id', $id, AuctionIdType::NAME)
+            ->getQuery()
+            ->setLockMode(LockMode::PESSIMISTIC_WRITE)
+            ->getOneOrNullResult();
+
+        if (!$auction instanceof Auction) {
+            throw AuctionNotFound::withId($id);
+        }
+
+        $result = $work($auction);
+
+        // Persisted, so that the auction is part of the flush however it
+        // was obtained.
+        $this->em->persist($auction);
+
+        return $result;
     }
 
     /**
