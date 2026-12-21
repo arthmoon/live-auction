@@ -19,6 +19,9 @@ use DateTimeImmutable;
  * Both moments come from the same reading of the clock as the booleans next
  * to them, so the snapshot cannot say "taking bids" about one instant and
  * give the time of another.
+ *
+ * Who is leading is not here. The leader is an account, and this is read by
+ * anyone; a bidder learns that they lead from the answer to their own bid.
  */
 final readonly class AuctionSnapshot
 {
@@ -29,6 +32,9 @@ final readonly class AuctionSnapshot
         public int $startingPriceMinor,
         public int $bidIncrementMinor,
         public string $currency,
+        public ?int $currentPriceMinor,
+        public int $bidCount,
+        public int $minimumBidMinor,
         public DateTimeImmutable $startsAt,
         public DateTimeImmutable $endsAt,
         public bool $takingBids,

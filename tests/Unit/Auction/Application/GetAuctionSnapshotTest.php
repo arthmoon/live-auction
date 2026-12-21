@@ -10,10 +10,13 @@ use App\Auction\Application\Query\GetAuctionSnapshotHandler;
 use App\Auction\Domain\Exception\AuctionNotFound;
 use App\Auction\Domain\Model\Auction;
 use App\Auction\Domain\Model\AuctionId;
+use App\Auction\Domain\Model\BidderId;
+use App\Auction\Domain\Model\BidId;
 use App\Auction\Domain\Model\LotId;
 use App\Auction\Domain\Model\Schedule;
 use App\Auction\Domain\Model\SoftCloseRule;
 use App\Shared\Domain\Clock\FrozenClock;
+use App\Shared\Domain\Money\Money;
 use App\Tests\Support\Auction\InMemoryAuctionRepository;
 use App\Tests\Support\Auction\Terms;
 use DateTimeImmutable;
@@ -57,6 +60,9 @@ final class GetAuctionSnapshotTest extends TestCase
         self::assertSame(50000, $snapshot->startingPriceMinor);
         self::assertSame(1000, $snapshot->bidIncrementMinor);
         self::assertSame('EUR', $snapshot->currency);
+        self::assertNull($snapshot->currentPriceMinor);
+        self::assertSame(0, $snapshot->bidCount);
+        self::assertSame(50000, $snapshot->minimumBidMinor);
         self::assertSame(self::OPENS, $snapshot->startsAt->format(DATE_RFC3339));
         self::assertSame(self::ENDS, $snapshot->endsAt->format(DATE_RFC3339));
         self::assertFalse($snapshot->takingBids);
@@ -102,6 +108,20 @@ final class GetAuctionSnapshotTest extends TestCase
         self::assertFalse($snapshot->ending);
         self::assertNull($snapshot->softCloseWindowSeconds);
         self::assertNull($snapshot->softCloseExtensionSeconds);
+    }
+
+    public function testAnAuctionThatHasBeenBidOnShowsWhereItStands(): void
+    {
+        $auction = $this->anAuction(null);
+        $auction->start(new DateTimeImmutable(self::OPENS));
+        $auction->placeBid(BidId::generate(), BidderId::generate(), Money::ofMinor(52500, 'EUR'), new DateTimeImmutable('2026-12-18T12:10:00+00:00'));
+        $this->clock->moveTo('2026-12-18T12:20:00+00:00');
+
+        $snapshot = ($this->handler)(new GetAuctionSnapshot($auction->id()->value));
+
+        self::assertSame(52500, $snapshot->currentPriceMinor);
+        self::assertSame(1, $snapshot->bidCount);
+        self::assertSame(53500, $snapshot->minimumBidMinor);
     }
 
     public function testAskingAboutAnAuctionThatIsNotThere(): void

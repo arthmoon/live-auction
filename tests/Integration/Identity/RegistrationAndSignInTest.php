@@ -54,7 +54,10 @@ final class RegistrationAndSignInTest extends WebTestCase
 
         self::assertSame($id, $me['id']);
         self::assertSame(self::EMAIL, $me['email']);
-        self::assertContains('ROLE_BIDDER', $me['roles']);
+        // These two used to disagree: the account held the bidder's role and
+        // was flagged as unable to bid, and nothing read the flag. The role is
+        // now what decides, so an unproved address does not hold it.
+        self::assertNotContains('ROLE_BIDDER', $me['roles'], 'Not until the address is proved.');
         self::assertFalse($me['canBid'], 'An unverified address must not be allowed to bid yet.');
     }
 

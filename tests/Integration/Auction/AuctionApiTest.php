@@ -4,8 +4,14 @@ declare(strict_types=1);
 
 namespace App\Tests\Integration\Auction;
 
+use App\Auction\Domain\Model\Auction;
+use App\Auction\Domain\Model\AuctionId;
 use App\Auction\Domain\Model\LotClearance;
 use App\Auction\Domain\Model\LotId;
+use App\Auction\Domain\Model\SaleTerms;
+use App\Auction\Domain\Model\Schedule;
+use App\Auction\Domain\Model\SellerId;
+use App\Auction\Domain\Repository\AuctionRepository;
 use App\Auction\Domain\Repository\LotClearanceRepository;
 use App\Identity\Application\Port\PasswordHasher;
 use App\Identity\Domain\Model\Email;
@@ -14,6 +20,7 @@ use App\Identity\Domain\Model\Role;
 use App\Identity\Domain\Model\User;
 use App\Identity\Domain\Model\UserId;
 use App\Identity\Domain\Repository\UserRepository;
+use App\Shared\Domain\Money\Money;
 use App\Tests\Support\Auction\Terms;
 use DateTimeImmutable;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -216,6 +223,164 @@ final class AuctionApiTest extends WebTestCase
         yield 'something that is not an id at all' => ['the-big-one'];
     }
 
+    public function testABidderBidsAndEveryoneSeesTheNewPrice(): void
+    {
+        $client = self::createClient();
+        $auctionId = $this->aLiveAuction();
+        $bidder = $this->signIn($client, 'bidder@example.com', Role::Bidder);
+
+        $this->post($client, '/api/auctions/' . $auctionId->value . '/bids', ['amountMinor' => 52500], $bidder);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_CREATED);
+        $receipt = $this->json($client);
+        self::assertIsString($receipt['bidId'] ?? null);
+        self::assertSame(52500, $receipt['amountMinor'] ?? null);
+        self::assertSame('EUR', $receipt['currency'] ?? null);
+        self::assertSame(1, $receipt['sequence'] ?? null);
+        self::assertIsString($receipt['endsAt'] ?? null);
+        self::assertSame(53500, $receipt['minimumNextBidMinor'] ?? null);
+
+        $client->request('GET', '/api/auctions/' . $auctionId->value);
+        $snapshot = $this->json($client);
+        self::assertSame(52500, $snapshot['currentPriceMinor'] ?? null);
+        self::assertSame(1, $snapshot['bidCount'] ?? null);
+        self::assertSame(53500, $snapshot['minimumBidMinor'] ?? null);
+        self::assertArrayNotHasKey('leaderId', $snapshot, 'Who leads is an account; anyone may read this.');
+    }
+
+    /**
+     * 409: the request was fine; the state of the auction is what said no.
+     */
+    public function testABidBelowTheMinimumIsRefusedWithTheMinimum(): void
+    {
+        $client = self::createClient();
+        $auctionId = $this->aLiveAuction();
+        $bidder = $this->signIn($client, 'bidder@example.com', Role::Bidder);
+
+        $this->post($client, '/api/auctions/' . $auctionId->value . '/bids', ['amountMinor' => 49999], $bidder);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertSame('application/problem+json', $client->getResponse()->headers->get('Content-Type'));
+        self::assertSame('Bid refused', $this->json($client)['title'] ?? null);
+        $detail = $this->json($client)['detail'] ?? null;
+        self::assertIsString($detail);
+        self::assertStringContainsString('EUR 500.00', $detail);
+    }
+
+    public function testTheSellerCannotBidOnTheirOwnLot(): void
+    {
+        $client = self::createClient();
+        $seller = $this->signIn($client, 'seller@example.com', Role::Seller);
+        $sellerId = $this->idOf('seller@example.com');
+        $auctionId = $this->aLiveAuction($sellerId);
+
+        $this->post($client, '/api/auctions/' . $auctionId->value . '/bids', ['amountMinor' => 50000], $seller);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_CONFLICT);
+        self::assertSame('A seller cannot bid on their own lot.', $this->json($client)['detail'] ?? null);
+    }
+
+    /**
+     * May sign in, may look around, may not bid: an address nobody has
+     * proved is an address nobody can be held to.
+     */
+    public function testAnAccountWithAnUnprovedAddressCannotBid(): void
+    {
+        $client = self::createClient();
+        $auctionId = $this->aLiveAuction();
+        $pending = $this->signIn($client, 'pending@example.com', Role::Bidder, verified: false);
+
+        $this->post($client, '/api/auctions/' . $auctionId->value . '/bids', ['amountMinor' => 50000], $pending);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
+    }
+
+    public function testAVisitorCannotBid(): void
+    {
+        $client = self::createClient();
+        $auctionId = $this->aLiveAuction();
+
+        $this->post($client, '/api/auctions/' . $auctionId->value . '/bids', ['amountMinor' => 50000]);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNAUTHORIZED);
+    }
+
+    /**
+     * @param array<string, mixed> $body
+     */
+    #[DataProvider('unreadableBids')]
+    public function testABidThatCannotBeReadIsRefusedBeforeAnythingHappens(array $body): void
+    {
+        $client = self::createClient();
+        $auctionId = $this->aLiveAuction();
+        $bidder = $this->signIn($client, 'bidder@example.com', Role::Bidder);
+
+        $this->post($client, '/api/auctions/' . $auctionId->value . '/bids', $body, $bidder);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
+        self::assertSame('Invalid input', $this->json($client)['title'] ?? null);
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>}>
+     */
+    public static function unreadableBids(): iterable
+    {
+        yield 'no amount' => [[]];
+        yield 'an amount as text' => [['amountMinor' => '50000']];
+        yield 'an amount with a fraction' => [['amountMinor' => 50000.5]];
+    }
+
+    #[DataProvider('auctionsThatAreNotThere')]
+    public function testBiddingOnAnAuctionThatIsNotThere(string $id): void
+    {
+        $client = self::createClient();
+        $bidder = $this->signIn($client, 'bidder@example.com', Role::Bidder);
+
+        $this->post($client, '/api/auctions/' . $id . '/bids', ['amountMinor' => 50000], $bidder);
+
+        self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND);
+        self::assertSame('No such auction', $this->json($client)['title'] ?? null);
+    }
+
+    /**
+     * Opened an hour ago, ends in an hour: scheduled with a moment in the
+     * past, which is the one way to have a live auction without waiting.
+     */
+    private function aLiveAuction(?string $sellerId = null): AuctionId
+    {
+        $auction = Auction::schedule(
+            AuctionId::generate(),
+            LotId::generate(),
+            SaleTerms::of(
+                null === $sellerId ? SellerId::generate() : SellerId::fromString($sellerId),
+                Money::ofMinor(50000, 'EUR'),
+                null,
+            ),
+            Money::ofMinor(1000, 'EUR'),
+            Schedule::from(new DateTimeImmutable('-1 hour'), new DateTimeImmutable('+1 hour')),
+            null,
+            new DateTimeImmutable('-2 hours'),
+        );
+        $auction->start(new DateTimeImmutable('-1 hour'));
+
+        $auctions = self::getContainer()->get(AuctionRepository::class);
+        self::assertInstanceOf(AuctionRepository::class, $auctions);
+        $auctions->save($auction);
+
+        return $auction->id();
+    }
+
+    private function idOf(string $email): string
+    {
+        $users = self::getContainer()->get(UserRepository::class);
+        self::assertInstanceOf(UserRepository::class, $users);
+        $user = $users->findByEmail(Email::fromString($email));
+        self::assertInstanceOf(User::class, $user);
+
+        return $user->id()->value;
+    }
+
     private function aClearedLot(): LotId
     {
         $lotId = LotId::generate();
@@ -240,7 +405,7 @@ final class AuctionApiTest extends WebTestCase
         ];
     }
 
-    private function signIn(KernelBrowser $client, string $email, Role $role): string
+    private function signIn(KernelBrowser $client, string $email, Role $role, bool $verified = true): string
     {
         $users = self::getContainer()->get(UserRepository::class);
         self::assertInstanceOf(UserRepository::class, $users);
@@ -256,7 +421,9 @@ final class AuctionApiTest extends WebTestCase
                 $role,
                 new DateTimeImmutable(),
             );
-            $user->confirmEmail(new DateTimeImmutable());
+            if ($verified) {
+                $user->confirmEmail(new DateTimeImmutable());
+            }
 
             $users->save($user);
         }

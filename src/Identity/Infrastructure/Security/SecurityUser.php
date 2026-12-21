@@ -26,6 +26,8 @@ use Symfony\Component\Security\Core\User\UserInterface;
  */
 final readonly class SecurityUser implements AuthenticatedUser, PasswordAuthenticatedUserInterface, UserInterface
 {
+    private const string BIDDER = 'ROLE_BIDDER';
+
     /**
      * @param non-empty-string $email
      * @param list<string>     $roles
@@ -48,13 +50,28 @@ final readonly class SecurityUser implements AuthenticatedUser, PasswordAuthenti
         return $this->userId;
     }
 
+    /**
+     * An account whose address is not proved yet may sign in and look
+     * around; it may not bid. That is held back as a role rather than
+     * checked at the endpoint, so "may this request bid" is one
+     * #[IsGranted('ROLE_BIDDER')] and nobody has to remember a second check.
+     *
+     * The flag was carried here from the start and read by nothing until
+     * bidding existed — a rule with no one enforcing it.
+     */
     public static function fromDomain(User $user): self
     {
+        $roles = $user->role()->securityRoles();
+
+        if (!$user->canBid()) {
+            $roles = array_values(array_diff($roles, [self::BIDDER]));
+        }
+
         return new self(
             $user->id()->value,
             $user->email()->value,
             $user->passwordHash()->value,
-            $user->role()->securityRoles(),
+            $roles,
             $user->canBid(),
         );
     }

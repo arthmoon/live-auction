@@ -4,12 +4,16 @@ declare(strict_types=1);
 
 namespace App\Auction\Infrastructure\Http;
 
+use App\Auction\Application\Command\BidReceipt;
+use App\Auction\Application\Command\PlaceBid;
 use App\Auction\Application\Command\ScheduleAuction;
 use App\Auction\Application\Query\AuctionSnapshot;
 use App\Auction\Application\Query\GetAuctionSnapshot;
 use App\Auction\Domain\Exception\AuctionNotFound;
 use App\Auction\Domain\Exception\AuctionRejected;
+use App\Auction\Domain\Exception\BidRejected;
 use App\Auction\Domain\Model\AuctionId;
+use App\Shared\Contract\Identity\AuthenticatedUser;
 use DateTimeImmutable;
 use DateTimeInterface;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
@@ -24,6 +28,7 @@ use Symfony\Component\Messenger\Exception\HandlerFailedException;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Messenger\Stamp\HandledStamp;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Http\Attribute\CurrentUser;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 
 /**
@@ -115,6 +120,9 @@ final readonly class AuctionController
             'startingPriceMinor' => $snapshot->startingPriceMinor,
             'bidIncrementMinor' => $snapshot->bidIncrementMinor,
             'currency' => $snapshot->currency,
+            'currentPriceMinor' => $snapshot->currentPriceMinor,
+            'bidCount' => $snapshot->bidCount,
+            'minimumBidMinor' => $snapshot->minimumBidMinor,
             'startsAt' => $this->format($snapshot->startsAt),
             'endsAt' => $this->format($snapshot->endsAt),
             'takingBids' => $snapshot->takingBids,
@@ -125,6 +133,60 @@ final readonly class AuctionController
             ],
             'serverTime' => $this->format($snapshot->serverTime),
         ]);
+    }
+
+    /**
+     * A bid, from an account whose address is proved: ROLE_BIDDER is held
+     * back from any other (see Identity's SecurityUser).
+     *
+     * Synchronous on purpose. The bidder is waiting for the answer, and the
+     * answer — taken or not, at what price, until when — is the whole point;
+     * a bid queued and decided later would be a bid whose bidder learns the
+     * outcome from somebody else.
+     */
+    #[Route('/api/auctions/{id}/bids', name: 'auction_place_bid', methods: ['POST'])]
+    #[IsGranted('ROLE_BIDDER')]
+    public function bid(string $id, #[CurrentUser] AuthenticatedUser $user, Request $request): JsonResponse
+    {
+        /** @var array<string, mixed> $payload */
+        $payload = $request->toArray();
+
+        try {
+            $envelope = $this->commandBus->dispatch(new PlaceBid(
+                $id,
+                $user->id(),
+                $this->wholeNumber($payload, 'amountMinor'),
+            ));
+        } catch (InvalidArgumentException $e) {
+            return $this->problem(Response::HTTP_UNPROCESSABLE_ENTITY, 'Invalid input', $e->getMessage());
+        } catch (HandlerFailedException $e) {
+            $cause = $e->getPrevious() ?? $e;
+
+            return match (true) {
+                // A refused bid is an ordinary answer, not a fault, and 409
+                // says what it is: the request was fine, the state of the
+                // auction is what said no.
+                $cause instanceof BidRejected => $this->problem(Response::HTTP_CONFLICT, 'Bid refused', $cause->getMessage()),
+                // An id that is not an id names no auction.
+                $cause instanceof InvalidArgumentException => $this->problem(Response::HTTP_NOT_FOUND, 'No such auction', 'No auction with that id.'),
+                default => $this->translate($e),
+            };
+        }
+
+        $receipt = $envelope->last(HandledStamp::class)?->getResult();
+
+        if (!$receipt instanceof BidReceipt) {
+            throw new LogicException('PlaceBid must be handled by exactly one handler returning a BidReceipt.');
+        }
+
+        return new JsonResponse([
+            'bidId' => $receipt->bidId,
+            'amountMinor' => $receipt->amountMinor,
+            'currency' => $receipt->currency,
+            'sequence' => $receipt->sequence,
+            'endsAt' => $this->format($receipt->endsAt),
+            'minimumNextBidMinor' => $receipt->minimumNextBidMinor,
+        ], Response::HTTP_CREATED);
     }
 
     /**

@@ -61,6 +61,12 @@ services:
     App\Auction\Domain\Repository\AuctionRepository: '@App\Auction\Infrastructure\Persistence\Doctrine\DoctrineAuctionRepository'
     App\Auction\Domain\Repository\LotClearanceRepository: '@App\Auction\Infrastructure\Persistence\Doctrine\DoctrineLotClearanceRepository'
     App\Auction\Domain\Repository\BidRepository: '@App\Auction\Infrastructure\Persistence\Doctrine\DoctrineBidRepository'
+    # The first of the plan's five ways to keep bids on one auction apart, and
+    # for now the only one. bidding.concurrency_strategy at the top names this
+    # choice and is read by nothing yet: with one strategy there is nothing to
+    # choose. It starts being read with the second, and an unknown value has
+    # to fail then rather than fall back to this one.
+    App\Auction\Application\Port\BidSerialization: '@App\Auction\Infrastructure\Bidding\PessimisticRowLock'
 
     # Both mailers need the same two scalars: where the frontend lives and who
     # the mail comes from. Named here rather than bound globally, so adding a
