@@ -6,6 +6,8 @@ namespace App\Tests\Integration\Shared;
 
 use App\Auction\Domain\Model\Auction;
 use App\Auction\Domain\Model\AuctionId;
+use App\Auction\Domain\Model\BidderId;
+use App\Auction\Domain\Model\BidId;
 use App\Auction\Domain\Model\LotId;
 use App\Auction\Domain\Model\Schedule;
 use App\Auction\Domain\Model\SoftCloseRule;
@@ -98,17 +100,18 @@ final class OutboxTest extends KernelTestCase
         $this->repository()->save($auction);
 
         $auction->start(new DateTimeImmutable(self::OPENS));
-        $auction->extendFor(new DateTimeImmutable('2026-12-18T12:59:30.000+00:00'));
+        $auction->placeBid(BidId::generate(), BidderId::generate(), $auction->minimumBid(), new DateTimeImmutable('2026-12-18T12:59:30.000+00:00'));
         $this->repository()->save($auction);
 
         $rows = $this->rows($id);
-        self::assertCount(3, $rows);
+        self::assertCount(4, $rows);
         self::assertSame(
-            ['auction.scheduled', 'auction.started', 'auction.extended'],
+            ['auction.scheduled', 'auction.started', 'auction.bid_accepted', 'auction.extended'],
             array_column($rows, 'event_name'),
         );
         self::assertLessThan($rows[1]['seq'], $rows[0]['seq']);
         self::assertLessThan($rows[2]['seq'], $rows[1]['seq']);
+        self::assertLessThan($rows[3]['seq'], $rows[2]['seq']);
     }
 
     /**

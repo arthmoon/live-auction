@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Auction\Domain\Exception;
 
-use App\Auction\Domain\Model\AuctionStatus;
 use DomainException;
 
 /**
@@ -35,16 +34,6 @@ final class AuctionRejected extends DomainException
     public static function notYetDueToStart(): self
     {
         return new self('This auction is not due to start yet.');
-    }
-
-    public static function notLive(AuctionStatus $status): self
-    {
-        return new self(\sprintf('An auction that is %s is not taking bids.', $status->value));
-    }
-
-    public static function alreadyOver(): self
-    {
-        return new self('This auction has already run out of time.');
     }
 
     public static function lotNotCleared(): self

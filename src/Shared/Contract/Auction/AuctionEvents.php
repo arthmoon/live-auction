@@ -18,4 +18,10 @@ final class AuctionEvents
 
     /** Payload: auctionId, previousEndsAt, endsAt. */
     public const string EXTENDED = 'auction.extended';
+
+    /**
+     * Payload: auctionId, bidId, bidderId, amountMinor, currency, sequence,
+     * endsAt. bidderId is an account id: internal only.
+     */
+    public const string BID_ACCEPTED = 'auction.bid_accepted';
 }

@@ -6,6 +6,8 @@ namespace App\Tests\Integration\Shared;
 
 use App\Auction\Domain\Model\Auction;
 use App\Auction\Domain\Model\AuctionId;
+use App\Auction\Domain\Model\BidderId;
+use App\Auction\Domain\Model\BidId;
 use App\Auction\Domain\Model\LotId;
 use App\Auction\Domain\Model\Schedule;
 use App\Auction\Domain\Model\SoftCloseRule;
@@ -37,16 +39,16 @@ final class OutboxRelayTest extends KernelTestCase
     public function testEventsGoOutInTheOrderTheyWereWritten(): void
     {
         self::bootKernel();
-        $id = $this->anAuctionWithThreeEvents();
+        $id = $this->anAuctionWithFourEvents();
 
-        self::assertSame(3, $this->relay()->relay());
+        self::assertSame(4, $this->relay()->relay());
 
         $sent = $this->sent();
         self::assertSame(
-            ['auction.scheduled', 'auction.started', 'auction.extended'],
+            ['auction.scheduled', 'auction.started', 'auction.bid_accepted', 'auction.extended'],
             array_map(static fn(IntegrationEvent $event): string => $event->name, $sent),
         );
-        self::assertSame(3, $this->published($id));
+        self::assertSame(4, $this->published($id));
     }
 
     /**
@@ -75,24 +77,24 @@ final class OutboxRelayTest extends KernelTestCase
     public function testWhatHasGoneOutDoesNotGoOutAgain(): void
     {
         self::bootKernel();
-        $this->anAuctionWithThreeEvents();
+        $this->anAuctionWithFourEvents();
 
         $this->relay()->relay();
 
         self::assertSame(0, $this->relay()->relay());
-        self::assertCount(3, $this->sent());
+        self::assertCount(4, $this->sent());
     }
 
     public function testAPassTakesNoMoreThanItWasAskedTo(): void
     {
         self::bootKernel();
-        $this->anAuctionWithThreeEvents();
+        $this->anAuctionWithFourEvents();
 
-        self::assertSame(2, $this->relay()->relay(2));
-        self::assertSame(1, $this->relay()->relay(2));
+        self::assertSame(3, $this->relay()->relay(3));
+        self::assertSame(1, $this->relay()->relay(3));
 
         self::assertSame(
-            ['auction.scheduled', 'auction.started', 'auction.extended'],
+            ['auction.scheduled', 'auction.started', 'auction.bid_accepted', 'auction.extended'],
             array_map(static fn(IntegrationEvent $event): string => $event->name, $this->sent()),
             'Two passes, one order.',
         );
@@ -105,7 +107,7 @@ final class OutboxRelayTest extends KernelTestCase
     public function testARefusedEventTakesTheWholePassBackWithIt(): void
     {
         self::bootKernel();
-        $id = $this->anAuctionWithThreeEvents();
+        $id = $this->anAuctionWithFourEvents();
 
         $failing = new OutboxRelay($this->em(), $this->aPublisherThatFailsOnTheSecond(), $this->clock());
 
@@ -119,9 +121,9 @@ final class OutboxRelayTest extends KernelTestCase
         self::assertSame(0, $this->published($id), 'Including the one that had gone through.');
 
         // And nothing was left behind in memory claiming otherwise: the next
-        // pass publishes all three, the first one included.
-        self::assertSame(3, $this->relay()->relay());
-        self::assertSame(3, $this->published($id));
+        // pass publishes all four, the first one included.
+        self::assertSame(4, $this->relay()->relay());
+        self::assertSame(4, $this->published($id));
     }
 
     /**
@@ -133,7 +135,7 @@ final class OutboxRelayTest extends KernelTestCase
     public function testTheCommandMakesOnePassWhenAskedTo(): void
     {
         $kernel = self::bootKernel();
-        $id = $this->anAuctionWithThreeEvents();
+        $id = $this->anAuctionWithFourEvents();
 
         $application = new Application($kernel);
         $application->setAutoExit(false);
@@ -154,7 +156,7 @@ final class OutboxRelayTest extends KernelTestCase
     public function testAPassLeavesNothingBehindToAccumulate(): void
     {
         $kernel = self::bootKernel(['debug' => true]);
-        $this->anAuctionWithThreeEvents();
+        $this->anAuctionWithFourEvents();
 
         $holder = self::getContainer()->get('doctrine.debug_data_holder');
         self::assertInstanceOf(DebugDataHolder::class, $holder);
@@ -167,12 +169,12 @@ final class OutboxRelayTest extends KernelTestCase
         self::assertSame([], $holder->getData());
     }
 
-    private function anAuctionWithThreeEvents(): AuctionId
+    private function anAuctionWithFourEvents(): AuctionId
     {
         $id = AuctionId::generate();
         $auction = $this->auction($id, LotId::generate());
         $auction->start(new DateTimeImmutable(self::OPENS));
-        $auction->extendFor(new DateTimeImmutable('2026-12-18T12:59:30.000+00:00'));
+        $auction->placeBid(BidId::generate(), BidderId::generate(), $auction->minimumBid(), new DateTimeImmutable('2026-12-18T12:59:30.000+00:00'));
         $this->repository()->save($auction);
 
         return $id;

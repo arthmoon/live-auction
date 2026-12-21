@@ -60,6 +60,7 @@ services:
     App\Shared\Application\Port\CommandBus: '@App\Shared\Infrastructure\Bus\MessengerCommandBus'
     App\Auction\Domain\Repository\AuctionRepository: '@App\Auction\Infrastructure\Persistence\Doctrine\DoctrineAuctionRepository'
     App\Auction\Domain\Repository\LotClearanceRepository: '@App\Auction\Infrastructure\Persistence\Doctrine\DoctrineLotClearanceRepository'
+    App\Auction\Domain\Repository\BidRepository: '@App\Auction\Infrastructure\Persistence\Doctrine\DoctrineBidRepository'
 
     # Both mailers need the same two scalars: where the frontend lives and who
     # the mail comes from. Named here rather than bound globally, so adding a

@@ -47,6 +47,14 @@
 
         <field name="status" type="string" length="16" column="status" nullable="false" enum-type="App\Auction\Domain\Model\AuctionStatus"/>
 
+        <!-- What the next bid has to beat, and who it has to beat. Kept on
+             the row that gets locked, because the next bid's decision needs
+             them and nothing else: the history is in auction_bids and is not
+             loaded to take a bid. -->
+        <field name="currentPriceMinor" type="integer" column="current_price_minor" nullable="true"/>
+        <field name="leaderId" type="auction_bidder_id" column="leader_id" nullable="true"/>
+        <field name="bidCount" type="integer" column="bid_count" nullable="false"/>
+
         <field name="scheduledAt" type="utc_datetime_immutable" column="scheduled_at" nullable="false"/>
         <field name="startedAt" type="utc_datetime_immutable" column="started_at" nullable="true"/>
         <field name="closedAt" type="utc_datetime_immutable" column="closed_at" nullable="true"/>

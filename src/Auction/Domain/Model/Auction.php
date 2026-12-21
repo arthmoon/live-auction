@@ -8,7 +8,9 @@ use App\Auction\Domain\Event\AuctionClosed;
 use App\Auction\Domain\Event\AuctionExtended;
 use App\Auction\Domain\Event\AuctionScheduled;
 use App\Auction\Domain\Event\AuctionStarted;
+use App\Auction\Domain\Event\BidAccepted;
 use App\Auction\Domain\Exception\AuctionRejected;
+use App\Auction\Domain\Exception\BidRejected;
 use App\Shared\Domain\Aggregate\AggregateRoot;
 use App\Shared\Domain\Money\Money;
 use DateTimeImmutable;
@@ -17,10 +19,10 @@ use DateTimeImmutable;
  * One lot, offered between two instants.
  *
  * This aggregate owns the clock of the sale — when bidding opens, when it
- * closes, how a late bid moves the end — and the terms it is run on. Price
- * and leader belong here too and arrive with bidding: taking a bid, moving
- * the price and moving the end are one decision and cannot be made in two
- * places (ADR 0018).
+ * closes, how a late bid moves the end — the terms it is run on, and the
+ * bidding itself: price, leader, and the next acceptable bid. Taking a bid,
+ * moving the price and moving the end are one decision and are not made in
+ * two places (ADR 0018).
  *
  * Two of its three transitions arrive as time-triggered messages, delivered
  * at least once. So "already done" is not an error here, and neither is
@@ -40,6 +42,9 @@ final class Auction extends AggregateRoot
         private DateTimeImmutable $endsAt,
         private readonly ?SoftCloseRule $softClose,
         private AuctionStatus $status,
+        private ?int $currentPriceMinor,
+        private ?BidderId $leaderId,
+        private int $bidCount,
         private readonly DateTimeImmutable $scheduledAt,
         private ?DateTimeImmutable $startedAt,
         private ?DateTimeImmutable $closedAt,
@@ -86,6 +91,9 @@ final class Auction extends AggregateRoot
             $schedule->endsAt,
             $softClose,
             AuctionStatus::Scheduled,
+            null,
+            null,
+            0,
             $at,
             null,
             null,
@@ -166,35 +174,115 @@ final class Auction extends AggregateRoot
     }
 
     /**
-     * Applies soft-close to a bid that has just been accepted.
+     * Takes a bid, or says why not.
      *
-     * Called from inside the transaction that accepted it, so that a bid and
-     * the extension it earned are one fact. A bid that extended an auction in
-     * a second transaction could be rolled back after the clock had already
-     * moved for everyone watching.
+     * Everything a bid changes is changed here, in one call and so in one
+     * transaction: the price, the leader, and — through soft-close — the end.
+     * That is why bidding lives in this aggregate at all (ADR 0018). A bid
+     * accepted in one place and an end moved in another could be split by a
+     * crash or a rollback, and a bid in the last second that was taken but
+     * did not extend the auction is a lot sold to the wrong person.
      *
-     * @throws AuctionRejected
+     * The moment is the caller's to give and should be the time the bid is
+     * actually being decided — after any lock around it is held — not when it
+     * arrived. Bids are ordered by when they are decided, and a bid that
+     * waited for the lock past the end has waited too long.
+     *
+     * @throws BidRejected
      */
-    public function extendFor(DateTimeImmutable $bidAt): void
+    public function placeBid(BidId $bidId, BidderId $bidder, Money $amount, DateTimeImmutable $at): Bid
     {
-        if (AuctionStatus::Live !== $this->status) {
-            throw AuctionRejected::notLive($this->status);
+        if (!$this->isTakingBids($at)) {
+            throw BidRejected::notTakingBids();
         }
 
-        if ($this->hasEndedBy($bidAt)) {
-            throw AuctionRejected::alreadyOver();
+        if ($bidder->isSeller($this->sellerId)) {
+            throw BidRejected::sellerCannotBid();
         }
 
-        $extended = $this->softClose?->appliedTo($this->endsAt, $bidAt);
-
-        if (!$extended instanceof DateTimeImmutable) {
-            return;
+        // Before any comparison: the money library refuses to compare across
+        // currencies, and would say so in its own words rather than ours.
+        if ($amount->currency() !== $this->currency) {
+            throw BidRejected::inAnotherCurrency($this->currency);
         }
 
-        $previous = $this->endsAt;
-        $this->endsAt = $extended;
+        if ($this->leaderId instanceof BidderId && $this->leaderId->equals($bidder)) {
+            throw BidRejected::alreadyLeading();
+        }
 
-        $this->recordThat(new AuctionExtended($this->id->value, $previous, $extended, $bidAt));
+        $minimum = $this->minimumBid();
+
+        if ($amount->isLessThan($minimum)) {
+            throw BidRejected::belowMinimum($minimum);
+        }
+
+        $this->currentPriceMinor = $amount->minorAmount();
+        $this->leaderId = $bidder;
+        ++$this->bidCount;
+
+        $bid = Bid::accepted($bidId, $this->id, $bidder, $amount, $this->bidCount, $at);
+
+        // Worked out before either event is recorded, so that the bid is
+        // announced with the end as it stands after the bid, and is
+        // announced first: the extension is its consequence.
+        $previousEnd = $this->endsAt;
+        $extended = $this->softClose?->appliedTo($this->endsAt, $at);
+
+        if ($extended instanceof DateTimeImmutable) {
+            $this->endsAt = $extended;
+        }
+
+        $this->recordThat(new BidAccepted(
+            $this->id->value,
+            $bidId->value,
+            $bidder->value,
+            $amount->minorAmount(),
+            $this->currency,
+            $this->bidCount,
+            $this->endsAt,
+            $at,
+        ));
+
+        if ($extended instanceof DateTimeImmutable) {
+            $this->recordThat(new AuctionExtended($this->id->value, $previousEnd, $extended, $at));
+        }
+
+        return $bid;
+    }
+
+    /**
+     * The lowest amount the next bid may be: the starting price until
+     * somebody bids, one increment above the current price after.
+     *
+     * Public, because a bidder needs to see it before bidding — a form that
+     * makes people guess the minimum is a form that collects refusals.
+     */
+    public function minimumBid(): Money
+    {
+        return null === $this->currentPriceMinor
+            ? $this->startingPrice()
+            : Money::ofMinor($this->currentPriceMinor + $this->bidIncrementMinor, $this->currency);
+    }
+
+    /**
+     * Null until somebody bids. Not the starting price: an auction nobody
+     * has bid on has no price, it has an asking price.
+     */
+    public function currentPrice(): ?Money
+    {
+        return null === $this->currentPriceMinor
+            ? null
+            : Money::ofMinor($this->currentPriceMinor, $this->currency);
+    }
+
+    public function leaderId(): ?BidderId
+    {
+        return $this->leaderId;
+    }
+
+    public function bidCount(): int
+    {
+        return $this->bidCount;
     }
 
     /**

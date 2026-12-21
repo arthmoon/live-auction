@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    See Identity's User.orm.xml for why the mapping is XML and why the file is
+    named after the class with the prefix stripped.
+-->
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping
+                                      https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+
+    <entity name="App\Auction\Domain\Model\Bid" table="auction_bids" repository-class="App\Auction\Infrastructure\Persistence\Doctrine\DoctrineBidRepository">
+
+        <id name="id" type="auction_bid_id" column="id">
+            <generator strategy="NONE"/>
+        </id>
+
+        <!-- By identity, not by association: a bid is written and read as a
+             record of what happened, never loaded to reach the auction. -->
+        <field name="auctionId" type="auction_id" column="auction_id" nullable="false"/>
+        <field name="bidderId" type="auction_bidder_id" column="bidder_id" nullable="false"/>
+
+        <field name="amountMinor" type="integer" column="amount_minor" nullable="false"/>
+        <field name="currency" type="string" length="3" column="currency" nullable="false"/>
+        <field name="sequence" type="integer" column="sequence" nullable="false"/>
+        <field name="placedAt" type="utc_datetime_immutable" column="placed_at" nullable="false"/>
+
+        <!-- The check that the lock did its job. Bids are serialised by
+             locking the auction's row; if that ever fails, two bids decide
+             they are the same number in the same auction, and this is where
+             the second one stops — loudly, instead of a history with two
+             fifth bids in it. It is also the index the history is read by. -->
+        <unique-constraints>
+            <unique-constraint name="uniq_auction_bids_sequence" columns="auction_id,sequence"/>
+        </unique-constraints>
+
+    </entity>
+
+</doctrine-mapping>

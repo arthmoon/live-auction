@@ -8,6 +8,8 @@ use App\Auction\Domain\Exception\AuctionNotFound;
 use App\Auction\Domain\Model\Auction;
 use App\Auction\Domain\Model\AuctionId;
 use App\Auction\Domain\Model\AuctionStatus;
+use App\Auction\Domain\Model\BidderId;
+use App\Auction\Domain\Model\BidId;
 use App\Auction\Domain\Model\LotId;
 use App\Auction\Domain\Model\Schedule;
 use App\Auction\Domain\Model\SoftCloseRule;
@@ -128,7 +130,7 @@ final class AuctionPersistenceTest extends KernelTestCase
         $auction = $this->auction($id, LotId::generate(), SoftCloseRule::of(60, 90));
 
         $auction->start(new DateTimeImmutable(self::OPENS));
-        $auction->extendFor(new DateTimeImmutable('2026-12-18T12:59:30.000+00:00'));
+        $auction->placeBid(BidId::generate(), BidderId::generate(), $auction->minimumBid(), new DateTimeImmutable('2026-12-18T12:59:30.000+00:00'));
         $this->save($auction);
 
         $read = $this->reread($id);

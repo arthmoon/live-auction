@@ -8,6 +8,8 @@ use App\Auction\Domain\Event\AuctionExtended;
 use App\Auction\Domain\Exception\AuctionRejected;
 use App\Auction\Domain\Model\Auction;
 use App\Auction\Domain\Model\AuctionId;
+use App\Auction\Domain\Model\BidderId;
+use App\Auction\Domain\Model\BidId;
 use App\Auction\Domain\Model\LotId;
 use App\Auction\Domain\Model\Schedule;
 use App\Auction\Domain\Model\SoftCloseRule;
@@ -20,6 +22,10 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * The answer to sniping, and the rules about the gap between two instants.
+ *
+ * Only a bid moves the end. There is no other way in, and these tests go
+ * through bids for that reason; what a bid itself is allowed to be is
+ * BiddingTest's business.
  *
  * Without soft-close the winning move is to bid in the last second, which is
  * a contest of network latency rather than of how much anyone wants the lot.
@@ -40,14 +46,13 @@ final class SoftCloseTest extends TestCase
         $auction = $this->live();
         $auction->releaseEvents();
 
-        $auction->extendFor($this->at('2026-12-18T12:59:30.000+00:00'));
+        $this->bidAt($auction, '2026-12-18T12:59:30.000+00:00');
 
         self::assertSame('2026-12-18T13:00:30.000+00:00', $auction->endsAt()->format(DATE_RFC3339_EXTENDED));
 
-        $events = $auction->releaseEvents();
+        $events = $this->extensions($auction);
         self::assertCount(1, $events);
         $event = $events[0];
-        self::assertInstanceOf(AuctionExtended::class, $event);
         self::assertSame('auction.extended', $event::eventName());
         self::assertSame($auction->id()->value, $event->aggregateId());
         self::assertSame('2026-12-18T12:59:30.000+00:00', $event->occurredAt()->format(DATE_RFC3339_EXTENDED));
@@ -66,10 +71,10 @@ final class SoftCloseTest extends TestCase
         $auction = $this->live();
         $auction->releaseEvents();
 
-        $auction->extendFor($this->at('2026-12-18T12:58:59.000+00:00'));
+        $this->bidAt($auction, '2026-12-18T12:58:59.000+00:00');
 
         self::assertSame(self::ENDS, $auction->endsAt()->format(DATE_RFC3339_EXTENDED));
-        self::assertSame([], $auction->releaseEvents());
+        self::assertSame([], $this->extensions($auction));
     }
 
     public function testTheFirstSecondOfTheWindowAlreadyCounts(): void
@@ -77,10 +82,10 @@ final class SoftCloseTest extends TestCase
         $auction = $this->live();
         $auction->releaseEvents();
 
-        $auction->extendFor($this->at('2026-12-18T12:59:00.000+00:00'));
+        $this->bidAt($auction, '2026-12-18T12:59:00.000+00:00');
 
         self::assertSame('2026-12-18T13:00:00.000+00:00', $auction->endsAt()->format(DATE_RFC3339_EXTENDED));
-        self::assertSame([], $auction->releaseEvents(), 'An extension landing on the old end is no extension.');
+        self::assertSame([], $this->extensions($auction), 'An extension landing on the old end is no extension.');
     }
 
     /**
@@ -91,8 +96,8 @@ final class SoftCloseTest extends TestCase
     {
         $auction = $this->live();
 
-        $auction->extendFor($this->at('2026-12-18T12:59:40.000+00:00'));
-        $auction->extendFor($this->at('2026-12-18T12:59:41.000+00:00'));
+        $this->bidAt($auction, '2026-12-18T12:59:40.000+00:00');
+        $this->bidAt($auction, '2026-12-18T12:59:41.000+00:00');
 
         self::assertSame('2026-12-18T13:00:41.000+00:00', $auction->endsAt()->format(DATE_RFC3339_EXTENDED));
     }
@@ -108,10 +113,10 @@ final class SoftCloseTest extends TestCase
 
         // Inside a ten-minute window, but ten seconds from this bid still
         // lands well before the end we already have.
-        $auction->extendFor($this->at('2026-12-18T12:55:00.000+00:00'));
+        $this->bidAt($auction, '2026-12-18T12:55:00.000+00:00');
 
         self::assertSame(self::ENDS, $auction->endsAt()->format(DATE_RFC3339_EXTENDED));
-        self::assertSame([], $auction->releaseEvents());
+        self::assertSame([], $this->extensions($auction));
     }
 
     public function testASaleWithoutSoftCloseEndsWhenItSaysItEnds(): void
@@ -119,10 +124,10 @@ final class SoftCloseTest extends TestCase
         $auction = $this->liveWith(null);
         $auction->releaseEvents();
 
-        $auction->extendFor($this->at('2026-12-18T12:59:59.000+00:00'));
+        $this->bidAt($auction, '2026-12-18T12:59:59.000+00:00');
 
         self::assertSame(self::ENDS, $auction->endsAt()->format(DATE_RFC3339_EXTENDED));
-        self::assertSame([], $auction->releaseEvents());
+        self::assertSame([], $this->extensions($auction));
         self::assertNull($auction->softClose());
     }
 
@@ -144,35 +149,6 @@ final class SoftCloseTest extends TestCase
     public function testASaleWithoutSoftCloseIsNeverEnding(): void
     {
         self::assertFalse($this->liveWith(null)->isEnding($this->at('2026-12-18T12:59:59.000+00:00')));
-    }
-
-    public function testAnAuctionNotYetOpenCannotBeExtended(): void
-    {
-        $this->expectException(AuctionRejected::class);
-        $this->expectExceptionMessage('scheduled is not taking bids');
-
-        $this->scheduled()->extendFor($this->at('2026-12-18T12:59:30.000+00:00'));
-    }
-
-    public function testAClosedAuctionCannotBeExtended(): void
-    {
-        $auction = $this->live();
-        $auction->close($this->at(self::ENDS));
-
-        $this->expectException(AuctionRejected::class);
-        $this->expectExceptionMessage('closed is not taking bids');
-
-        $auction->extendFor($this->at('2026-12-18T13:00:01.000+00:00'));
-    }
-
-    public function testABidAfterTheEndCannotExtendAnAuctionNobodyClosedYet(): void
-    {
-        $auction = $this->live();
-
-        $this->expectException(AuctionRejected::class);
-        $this->expectExceptionMessage('run out of time');
-
-        $auction->extendFor($this->at(self::ENDS));
     }
 
     #[DataProvider('impossibleRules')]
@@ -205,10 +181,10 @@ final class SoftCloseTest extends TestCase
         $auction = $this->liveWith(SoftCloseRule::of(60, 90));
         $auction->releaseEvents();
 
-        $auction->extendFor($this->at('2026-12-18T12:59:00.000+00:00'));
+        $this->bidAt($auction, '2026-12-18T12:59:00.000+00:00');
 
         self::assertSame('2026-12-18T13:00:30.000+00:00', $auction->endsAt()->format(DATE_RFC3339_EXTENDED));
-        self::assertCount(1, $auction->releaseEvents());
+        self::assertCount(1, $this->extensions($auction));
     }
 
     /**
@@ -221,10 +197,10 @@ final class SoftCloseTest extends TestCase
         $auction = $this->liveWith(SoftCloseRule::of(30, 300));
         $auction->releaseEvents();
 
-        $auction->extendFor($this->at('2026-12-18T12:59:00.000+00:00'));
+        $this->bidAt($auction, '2026-12-18T12:59:00.000+00:00');
 
         self::assertSame(self::ENDS, $auction->endsAt()->format(DATE_RFC3339_EXTENDED));
-        self::assertSame([], $auction->releaseEvents());
+        self::assertSame([], $this->extensions($auction));
     }
 
     public function testTheSmallestUsefulRuleIsAccepted(): void
@@ -335,9 +311,31 @@ final class SoftCloseTest extends TestCase
     {
         $auction = $this->live();
 
-        $auction->extendFor($this->at('2026-12-18T12:59:30.000+00:00'));
+        $this->bidAt($auction, '2026-12-18T12:59:30.000+00:00');
 
         self::assertSame(self::OPENS, $auction->startsAt()->format(DATE_RFC3339_EXTENDED));
+    }
+
+    /**
+     * A bid at the given moment, from somebody new, for exactly the minimum:
+     * soft-close cares when a bid arrives, not who made it or for how much.
+     */
+    private function bidAt(Auction $auction, string $moment): void
+    {
+        $auction->placeBid(BidId::generate(), BidderId::generate(), $auction->minimumBid(), $this->at($moment));
+    }
+
+    /**
+     * What soft-close announced, without the bids that caused it.
+     *
+     * @return list<AuctionExtended>
+     */
+    private function extensions(Auction $auction): array
+    {
+        return array_values(array_filter(
+            $auction->releaseEvents(),
+            static fn(object $event): bool => $event instanceof AuctionExtended,
+        ));
     }
 
     private function scheduled(): Auction
